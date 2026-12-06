@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.api import (
     admin,
@@ -18,7 +21,7 @@ from app.api import (
     transactions,
 )
 from app.config import get_settings
-from app.db import SessionLocal, engine
+from app.db import SessionLocal, engine, get_db
 from app.exceptions import register_exception_handlers
 from app.models import Customer
 from app.seed.data import reset_and_seed
@@ -57,6 +60,21 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/health/ready", tags=["system"], response_model=None)
+    def health_ready(db: Session = Depends(get_db)) -> dict[str, str] | JSONResponse:
+        try:
+            db.execute(text("SELECT 1"))
+            return {"status": "ready"}
+        except Exception as exc:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "code": "DB_UNAVAILABLE",
+                    "message": "Database is unreachable",
+                    "details": {"error": str(exc)},
+                },
+            )
 
     prefix = "/api/v1"
     app.include_router(auth.router, prefix=prefix)
