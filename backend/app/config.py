@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     fx_rounding_max_minor: int = 500
     currency_mismatch_penalty: float = 0.10
 
+    # Bank feed webhooks & queue
+    bank_feed_webhook_secret: str = "remit-webhook-dev-secret-change-in-prod"
+    bank_feed_timestamp_tolerance_sec: int = 300
+    bank_feed_max_payload_bytes: int = 262_144
+    bank_feed_max_retries: int = 3
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

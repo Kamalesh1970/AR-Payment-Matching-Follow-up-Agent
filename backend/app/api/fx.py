@@ -73,4 +73,3 @@ async def import_fx_rates(
 ) -> dict:
     raw = await file.read()
     return import_fx_rates_csv(db, raw, actor=actor_label(user))
-

@@ -3,7 +3,18 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, audit, auth, followups, fx, imports, invoices, suggestions, transactions
+from app.api import (
+    admin,
+    audit,
+    auth,
+    feeds,
+    followups,
+    fx,
+    imports,
+    invoices,
+    suggestions,
+    transactions,
+)
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.exceptions import register_exception_handlers
@@ -54,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(imports.router, prefix=prefix)
     app.include_router(audit.router, prefix=prefix)
     app.include_router(fx.router, prefix=prefix)
+    app.include_router(feeds.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
 
     return app

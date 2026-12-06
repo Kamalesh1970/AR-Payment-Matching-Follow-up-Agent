@@ -76,4 +76,3 @@ def format_minor(amount_minor: int, currency: str = "INR") -> str:
     if exp == 0:
         return f"{'-' if neg else ''}{prefix}{int(major):,}"
     return f"{'-' if neg else ''}{prefix}{major:,.{exp}f}"
-

@@ -19,5 +19,6 @@ class BankTxn(Base):
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
     txn_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="unmatched", index=True)
+    parent_txn_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     matched_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     approved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
