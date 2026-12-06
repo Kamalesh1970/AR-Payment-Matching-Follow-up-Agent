@@ -208,3 +208,4 @@ def snooze_invoice_followup(
         "invoice_no": inv.invoice_no,
         "promise_to_pay_date": promise_to_pay_date.isoformat(),
     }
+

@@ -76,3 +76,4 @@ export function useResetDemo() {
   const invalidate = useInvalidateAll()
   return useMutation({ mutationFn: api.resetDemo, onSuccess: invalidate })
 }
+

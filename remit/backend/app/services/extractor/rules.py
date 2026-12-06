@@ -8,3 +8,4 @@ class RuleBasedExtractor:
         raw_refs = extract_invoice_refs(cleaned)
         # Keep all extracted refs; downstream scorer distinguishes known vs unknown
         return ExtractionResult(invoice_refs=raw_refs, payer_hint=None, used_llm=False)
+

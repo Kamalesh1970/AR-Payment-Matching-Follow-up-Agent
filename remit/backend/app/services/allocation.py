@@ -213,3 +213,4 @@ def reject_suggestion(db: Session, suggestion_id: int, actor: str = "finance_use
     )
     db.commit()
     return {"status": "rejected", "suggestion_id": sugg.id, "txn_id": sugg.txn_id}
+

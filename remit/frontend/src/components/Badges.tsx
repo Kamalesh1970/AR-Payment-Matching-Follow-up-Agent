@@ -49,3 +49,4 @@ export function StageBadge({ stage }: { stage: FollowupStage }) {
     </span>
   )
 }
+

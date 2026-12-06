@@ -17,3 +17,4 @@ def test_prompt_injection_ignored_by_rule_extractor() -> None:
     res = ext.extract(malicious, {"INV-1041"})
     assert "INV-1041" in res.invoice_refs
     assert res.used_llm is False
+

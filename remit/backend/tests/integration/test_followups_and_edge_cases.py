@@ -70,3 +70,4 @@ def test_metrics_and_audit_endpoints(client_and_db) -> None:
 
     audit = client.get("/api/v1/audit").json()
     assert audit["total"] > 0
+

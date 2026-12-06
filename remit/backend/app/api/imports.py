@@ -26,3 +26,4 @@ async def upload_bank_statement_csv(
 ) -> dict:
     raw = await file.read()
     return import_bank_statement_csv(db, raw, settings)
+

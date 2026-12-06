@@ -77,3 +77,4 @@ export const api = {
   },
   resetDemo: () => request<{ status: string }>('/admin/reset-demo', { method: 'POST' }),
 }
+

@@ -90,3 +90,4 @@ def match_all_endpoint(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, int]:
     return run_match_all(db, settings)
+

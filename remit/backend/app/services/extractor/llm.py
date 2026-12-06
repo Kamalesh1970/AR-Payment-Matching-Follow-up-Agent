@@ -51,3 +51,4 @@ class AnthropicExtractor:
             )
         except (ValidationError, json.JSONDecodeError, Exception):
             return self._fallback.extract(cleaned, known_invoice_nos)
+

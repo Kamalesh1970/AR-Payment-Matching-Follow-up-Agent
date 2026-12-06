@@ -7,3 +7,4 @@ export function formatINR(paise: number): string {
 export function formatPct(ratio: number): string {
   return `${Math.round(ratio * 100)}%`
 }
+

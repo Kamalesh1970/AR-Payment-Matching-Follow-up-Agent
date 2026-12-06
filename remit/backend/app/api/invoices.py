@@ -47,3 +47,4 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
         "credit_balance_paise": cust.credit_balance_paise,
         "invoices": [serialize_invoice(inv, cust.name).model_dump(mode="json") for inv in invs],
     }
+

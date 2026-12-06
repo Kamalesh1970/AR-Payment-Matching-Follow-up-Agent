@@ -107,3 +107,4 @@ def get_metrics(db: Session = Depends(get_db)) -> dict:
         "ageing_buckets_paise": buckets,
         "confidence_distribution": routing_dist,
     }
+

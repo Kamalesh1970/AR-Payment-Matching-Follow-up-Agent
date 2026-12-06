@@ -80,3 +80,4 @@ def select_candidates(
     scoped.sort(key=lambda inv: (inv.due_date, inv.id))
     cap_hit = len(scoped) > settings.max_candidates
     return scoped[: settings.max_candidates], widened, cap_hit
+
