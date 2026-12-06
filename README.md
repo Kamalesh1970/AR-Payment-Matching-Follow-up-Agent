@@ -266,8 +266,5 @@ app/services/ + app/ml/ total coverage: 88% (1735 stmts, 203 miss)
         └── types/
 ```
 
-## Limitations and Roadmap
 
-- **Current limitations**: No live bank or ERP credentials tested (local/mock adapters only), Tally XML is not validated against a live Tally instance, the ML ranker is trained on limited or synthetic data, the webhook queue is single-node in-process, and there is no SSO/MFA.
-- **Next**: Live bank/ERP connector certification, enterprise SSO/MFA, a durable message broker for webhook workers, field-level encryption for sensitive identifiers, and per-tenant isolation.
 
