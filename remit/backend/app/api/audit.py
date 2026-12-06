@@ -22,10 +22,7 @@ def get_audit_log(
         query = query.filter(AuditEvent.entity_type == entity)
     total = query.count()
     events = (
-        query.order_by(AuditEvent.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
+        query.order_by(AuditEvent.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     )
     return {
         "items": [
@@ -102,9 +99,10 @@ def get_metrics(db: Session = Depends(get_db)) -> dict:
         "total_txns": total_txns,
         "auto_suggest_rate": round(suggested_or_approved / total_txns, 4) if total_txns else 0.0,
         "approval_rate": round(len(approved_txns) / total_txns, 4) if total_txns else 0.0,
-        "override_rate": round(overridden_count / len(approved_suggs), 4) if approved_suggs else 0.0,
+        "override_rate": (
+            round(overridden_count / len(approved_suggs), 4) if approved_suggs else 0.0
+        ),
         "avg_time_to_apply_sec": round(sum(durations) / len(durations), 2) if durations else 0.0,
         "ageing_buckets_paise": buckets,
         "confidence_distribution": routing_dist,
     }
-

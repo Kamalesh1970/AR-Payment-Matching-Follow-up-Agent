@@ -76,4 +76,3 @@ def sanitize_csv_cell(value: str | int | float | None) -> str:
     if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
         return f"'{text}"
     return text
-

@@ -37,7 +37,12 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
     cust = db.query(Customer).filter(Customer.id == customer_id).first()
     if cust is None:
         raise NotFoundError("Customer", customer_id)
-    invs = db.query(Invoice).filter(Invoice.customer_id == cust.id).order_by(Invoice.due_date.asc()).all()
+    invs = (
+        db.query(Invoice)
+        .filter(Invoice.customer_id == cust.id)
+        .order_by(Invoice.due_date.asc())
+        .all()
+    )
     return {
         "id": cust.id,
         "name": cust.name,
@@ -47,4 +52,3 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
         "credit_balance_paise": cust.credit_balance_paise,
         "invoices": [serialize_invoice(inv, cust.name).model_dump(mode="json") for inv in invs],
     }
-

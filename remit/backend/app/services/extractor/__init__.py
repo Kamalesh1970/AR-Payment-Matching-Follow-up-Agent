@@ -11,4 +11,3 @@ def get_extractor(settings: Settings) -> RemittanceExtractor:
 
 
 __all__ = ["RemittanceExtractor", "RuleBasedExtractor", "AnthropicExtractor", "get_extractor"]
-

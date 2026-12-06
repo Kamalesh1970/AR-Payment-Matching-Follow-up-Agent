@@ -31,4 +31,3 @@ def reject_suggestion_endpoint(
     db: Session = Depends(get_db),
 ) -> dict:
     return reject_suggestion(db=db, suggestion_id=suggestion_id)
-

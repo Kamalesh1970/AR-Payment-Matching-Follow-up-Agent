@@ -15,4 +15,3 @@ def test_seed_counts(db_session) -> None:
     assert db_session.query(Customer).count() == 5
     assert db_session.query(Invoice).count() == 25
     assert db_session.query(BankTxn).count() == 12
-

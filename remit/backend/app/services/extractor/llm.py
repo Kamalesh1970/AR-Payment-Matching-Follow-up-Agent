@@ -41,9 +41,7 @@ class AnthropicExtractor:
             )
             raw_text = msg.content[0].text if msg.content else "{}"
             parsed = ExtractionResult.model_validate(json.loads(raw_text))
-            valid_refs = [
-                r.upper() for r in parsed.invoice_refs if r.upper() in known_invoice_nos
-            ]
+            valid_refs = [r.upper() for r in parsed.invoice_refs if r.upper() in known_invoice_nos]
             return ExtractionResult(
                 invoice_refs=valid_refs,
                 payer_hint=parsed.payer_hint,
@@ -51,4 +49,3 @@ class AnthropicExtractor:
             )
         except (ValidationError, json.JSONDecodeError, Exception):
             return self._fallback.extract(cleaned, known_invoice_nos)
-

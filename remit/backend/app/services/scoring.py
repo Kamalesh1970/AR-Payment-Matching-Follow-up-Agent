@@ -94,7 +94,9 @@ def score_subsets(
         date_val, date_detail = _compute_date_score(sub.invoices, txn_date, ref_today)
         date_contrib = round(settings.weight_date * date_val, 4)
 
-        confidence = round(max(0.0, min(1.0, ref_contrib + amt_contrib + payer_contrib + date_contrib)), 4)
+        confidence = round(
+            max(0.0, min(1.0, ref_contrib + amt_contrib + payer_contrib + date_contrib)), 4
+        )
 
         if sub.is_partial_fallback:
             confidence = min(confidence, settings.high_confidence_threshold - 0.15)
@@ -106,7 +108,11 @@ def score_subsets(
                 signal="reference_match",
                 value=round(ref_score, 4),
                 contribution=ref_contrib,
-                detail=f"Matched refs: {', '.join(matched_refs)}" if matched_refs else "No invoice references in note",
+                detail=(
+                    f"Matched refs: {', '.join(matched_refs)}"
+                    if matched_refs
+                    else "No invoice references in note"
+                ),
             ),
             ReasonSignal(
                 signal="amount_fit",
@@ -161,11 +167,16 @@ def score_subsets(
             )
         )
 
-    scored.sort(key=lambda s: (-s.confidence, abs(s.variance.variance_paise), len(s.subset.invoices)))
+    scored.sort(
+        key=lambda s: (-s.confidence, abs(s.variance.variance_paise), len(s.subset.invoices))
+    )
     top3 = scored[:3]
 
     # Penalise ambiguity when top two alternatives are nearly tied
-    if len(top3) >= 2 and (top3[0].confidence - top3[1].confidence) <= settings.ambiguity_gap_threshold:
+    if (
+        len(top3) >= 2
+        and (top3[0].confidence - top3[1].confidence) <= settings.ambiguity_gap_threshold
+    ):
         if top3[0].confidence >= settings.high_confidence_threshold:
             top3[0].confidence = round(settings.high_confidence_threshold - 0.01, 4)
         top3[0].routing = determine_routing(top3[0].confidence, settings)

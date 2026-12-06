@@ -28,4 +28,3 @@ class Invoice(Base):
     @property
     def outstanding_paise(self) -> int:
         return self.amount_paise - self.paid_paise
-

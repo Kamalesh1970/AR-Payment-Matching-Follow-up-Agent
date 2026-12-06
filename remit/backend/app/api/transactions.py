@@ -35,12 +35,7 @@ def list_transactions(
         )
 
     total = query.count()
-    txns = (
-        query.order_by(BankTxn.id.asc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    txns = query.order_by(BankTxn.id.asc()).offset((page - 1) * page_size).limit(page_size).all()
     inv_map = build_invoice_out_map(db)
     txn_ids = [t.id for t in txns]
     sugg_map: dict[int, list[Suggestion]] = {}
@@ -54,7 +49,9 @@ def list_transactions(
         for s in suggs:
             sugg_map.setdefault(s.txn_id, []).append(s)
 
-    items = [serialize_txn(t, sugg_map.get(t.id, []), inv_map).model_dump(mode="json") for t in txns]
+    items = [
+        serialize_txn(t, sugg_map.get(t.id, []), inv_map).model_dump(mode="json") for t in txns
+    ]
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
@@ -90,4 +87,3 @@ def match_all_endpoint(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, int]:
     return run_match_all(db, settings)
-

@@ -1,7 +1,6 @@
 from datetime import date, timedelta
 
 from app.models import Invoice
-from tests.integration.test_matching_and_allocation_flow import client_and_db  # noqa: F401
 
 
 def test_followup_stages_disputed_missing_email_and_snooze(client_and_db) -> None:
@@ -10,9 +9,7 @@ def test_followup_stages_disputed_missing_email_and_snooze(client_and_db) -> Non
     overdue_groups = client.get("/api/v1/followups/overdue").json()
     assert len(overdue_groups) > 0
 
-    all_overdue_nos = {
-        inv["invoice_no"] for g in overdue_groups for inv in g["invoices"]
-    }
+    all_overdue_nos = {inv["invoice_no"] for g in overdue_groups for inv in g["invoices"]}
     # Disputed invoice INV-2005 must not appear in overdue queue
     assert "INV-2005" not in all_overdue_nos
 
@@ -55,9 +52,7 @@ def test_followup_stages_disputed_missing_email_and_snooze(client_and_db) -> Non
         db.commit()
 
     refreshed = client.get("/api/v1/followups/overdue").json()
-    gentle_row = next(
-        i for g in refreshed for i in g["invoices"] if i["id"] == gentle_inv.id
-    )
+    gentle_row = next(i for g in refreshed for i in g["invoices"] if i["id"] == gentle_inv.id)
     assert gentle_row["has_stale_draft"] is True
 
 
@@ -70,4 +65,3 @@ def test_metrics_and_audit_endpoints(client_and_db) -> None:
 
     audit = client.get("/api/v1/audit").json()
     assert audit["total"] > 0
-

@@ -38,10 +38,14 @@ def approve_suggestion(
         }
 
     if txn.status == "approved":
-        raise ConflictError("TXN_ALREADY_APPROVED", "Transaction was already approved via another suggestion")
+        raise ConflictError(
+            "TXN_ALREADY_APPROVED", "Transaction was already approved via another suggestion"
+        )
 
     if sugg.status == "stale":
-        raise ConflictError("STALE_SUGGESTION", "Suggestion is stale; re-run matching before approving")
+        raise ConflictError(
+            "STALE_SUGGESTION", "Suggestion is stale; re-run matching before approving"
+        )
 
     original_ids: list[int] = json.loads(sugg.invoice_ids_json)
     target_ids = invoice_ids_override if invoice_ids_override is not None else original_ids
@@ -88,7 +92,9 @@ def approve_suggestion(
 
     before_state = {
         "txn_status": txn.status,
-        "invoices": {inv.invoice_no: {"paid_paise": inv.paid_paise, "status": inv.status} for inv in invoices},
+        "invoices": {
+            inv.invoice_no: {"paid_paise": inv.paid_paise, "status": inv.status} for inv in invoices
+        },
     }
 
     # Allocate payment oldest-first
@@ -100,7 +106,11 @@ def approve_suggestion(
         if alloc_amt > 0:
             remaining -= alloc_amt
             inv.paid_paise += alloc_amt
-        inv.status = "paid" if inv.paid_paise >= inv.amount_paise else ("partial" if inv.paid_paise > 0 else "open")
+        inv.status = (
+            "paid"
+            if inv.paid_paise >= inv.amount_paise
+            else ("partial" if inv.paid_paise > 0 else "open")
+        )
         inv.version += 1
 
         db.add(
@@ -111,7 +121,9 @@ def approve_suggestion(
                 allocated_paise=alloc_amt,
             )
         )
-        allocated_summary.append({"invoice_id": inv.id, "invoice_no": inv.invoice_no, "allocated_paise": alloc_amt})
+        allocated_summary.append(
+            {"invoice_id": inv.id, "invoice_no": inv.invoice_no, "allocated_paise": alloc_amt}
+        )
 
     # Excess payment stored as customer credit
     if remaining > 0 and invoices:
@@ -213,4 +225,3 @@ def reject_suggestion(db: Session, suggestion_id: int, actor: str = "finance_use
     )
     db.commit()
     return {"status": "rejected", "suggestion_id": sugg.id, "txn_id": sugg.txn_id}
-

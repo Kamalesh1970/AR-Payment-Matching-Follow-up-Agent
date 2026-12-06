@@ -35,9 +35,7 @@ def determine_stage(days_overdue: int, settings: Settings) -> str:
     return "escalate"
 
 
-def list_overdue_grouped(
-    db: Session, settings: Settings, today: date | None = None
-) -> list[dict]:
+def list_overdue_grouped(db: Session, settings: Settings, today: date | None = None) -> list[dict]:
     ref_today = today or date.today()
     rows = (
         db.query(Invoice, Customer)
@@ -55,17 +53,11 @@ def list_overdue_grouped(
         days_overdue = (ref_today - inv.due_date).days
         if days_overdue <= 0:
             continue
-        suppressed = (
-            inv.promise_to_pay_date is not None and inv.promise_to_pay_date >= ref_today
-        )
+        suppressed = inv.promise_to_pay_date is not None and inv.promise_to_pay_date >= ref_today
         stage = determine_stage(days_overdue, settings)
         latest_draft = drafts_by_inv.get(inv.id)
-        draft_stale = (
-            latest_draft is not None
-            and (
-                latest_draft.invoice_version_at_draft != inv.version
-                or inv.status == "paid"
-            )
+        draft_stale = latest_draft is not None and (
+            latest_draft.invoice_version_at_draft != inv.version or inv.status == "paid"
         )
 
         if cust.id not in grouped:
@@ -143,7 +135,9 @@ def generate_followup_draft(
             f"Regards,\nAccounts Receivable"
         )
     else:
-        subject = f"Escalation Notice: Invoice {inv.invoice_no} Overdue {days_overdue} Days ({amt_str})"
+        subject = (
+            f"Escalation Notice: Invoice {inv.invoice_no} Overdue {days_overdue} Days ({amt_str})"
+        )
         body = (
             f"Dear {cust_name} Management & Finance Team,\n\n"
             f"Invoice {inv.invoice_no} for {amt_str} (due {inv.due_date.isoformat()}) is overdue by "
@@ -186,9 +180,7 @@ def generate_followup_draft(
     }
 
 
-def snooze_invoice_followup(
-    db: Session, invoice_id: int, promise_to_pay_date: date
-) -> dict:
+def snooze_invoice_followup(db: Session, invoice_id: int, promise_to_pay_date: date) -> dict:
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if inv is None:
         raise NotFoundError("Invoice", invoice_id)
@@ -208,4 +200,3 @@ def snooze_invoice_followup(
         "invoice_no": inv.invoice_no,
         "promise_to_pay_date": promise_to_pay_date.isoformat(),
     }
-

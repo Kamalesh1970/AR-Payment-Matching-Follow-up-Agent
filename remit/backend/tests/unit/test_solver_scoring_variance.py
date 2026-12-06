@@ -41,7 +41,9 @@ def test_headline_demo_abc_traders_review_band(db_session) -> None:
     assert not widened
     subsets = find_candidate_subsets(cands, txn.amount_paise, settings, cap_hit)
     refs = RuleBasedExtractor().extract(txn.note, all_nos).invoice_refs
-    scored = score_subsets(subsets, txn.amount_paise, txn.txn_date, refs, all_nos, cm, widened, settings)
+    scored = score_subsets(
+        subsets, txn.amount_paise, txn.txn_date, refs, all_nos, cm, widened, settings
+    )
 
     assert len(scored) >= 1
     top = scored[0]

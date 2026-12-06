@@ -20,4 +20,3 @@ class BankTxn(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="unmatched", index=True)
     matched_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     approved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
-

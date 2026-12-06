@@ -69,4 +69,3 @@ class BankTxnOut(BaseModel):
     status: str
     best_suggestion: SuggestionOut | None = None
     suggestions: list[SuggestionOut] = Field(default_factory=list)
-

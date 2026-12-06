@@ -11,4 +11,3 @@ class ExtractionResult(BaseModel):
 
 class RemittanceExtractor(Protocol):
     def extract(self, note: str, known_invoice_nos: set[str]) -> ExtractionResult: ...
-

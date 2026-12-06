@@ -11,4 +11,3 @@ router = APIRouter(tags=["admin"])
 def reset_demo_endpoint(db: Session = Depends(get_db)) -> dict:
     counts = reset_and_seed(db)
     return {"status": "reset", "counts": counts}
-

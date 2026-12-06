@@ -16,7 +16,9 @@ from app.models import (
 
 
 def compute_dedupe_hash(amount_paise: int, txn_date: date, payer_name: str, note: str) -> str:
-    raw = f"{amount_paise}|{txn_date.isoformat()}|{payer_name.strip().lower()}|{note.strip().lower()}"
+    raw = (
+        f"{amount_paise}|{txn_date.isoformat()}|{payer_name.strip().lower()}|{note.strip().lower()}"
+    )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -80,39 +82,214 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
     # 25 realistic invoices (amounts in paise: ₹1 = 100 paise)
     invoices = [
         # ABC Traders (headline demo: 60k + 50k + 40k = 1,50,000 vs 1,45,000 payment)
-        Invoice(invoice_no="INV-1041", customer_id=c_abc.id, amount_paise=6_000_000, issue_date=d(-55), due_date=d(-25), status="open"),
-        Invoice(invoice_no="INV-1047", customer_id=c_abc.id, amount_paise=5_000_000, issue_date=d(-42), due_date=d(-12), status="open"),
-        Invoice(invoice_no="INV-1052", customer_id=c_abc.id, amount_paise=4_000_000, issue_date=d(-34), due_date=d(-4), status="open"),
-        Invoice(invoice_no="INV-1058", customer_id=c_abc.id, amount_paise=2_500_000, issue_date=d(-20), due_date=d(10), status="open"),
-        Invoice(invoice_no="INV-1011", customer_id=c_abc.id, amount_paise=1_800_000, paid_paise=1_800_000, issue_date=d(-90), due_date=d(-60), status="paid"),
-
+        Invoice(
+            invoice_no="INV-1041",
+            customer_id=c_abc.id,
+            amount_paise=6_000_000,
+            issue_date=d(-55),
+            due_date=d(-25),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-1047",
+            customer_id=c_abc.id,
+            amount_paise=5_000_000,
+            issue_date=d(-42),
+            due_date=d(-12),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-1052",
+            customer_id=c_abc.id,
+            amount_paise=4_000_000,
+            issue_date=d(-34),
+            due_date=d(-4),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-1058",
+            customer_id=c_abc.id,
+            amount_paise=2_500_000,
+            issue_date=d(-20),
+            due_date=d(10),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-1011",
+            customer_id=c_abc.id,
+            amount_paise=1_800_000,
+            paid_paise=1_800_000,
+            issue_date=d(-90),
+            due_date=d(-60),
+            status="paid",
+        ),
         # Sunrise Retail (exact multi-invoice, ambiguous pair, disputed invoice)
-        Invoice(invoice_no="INV-2001", customer_id=c_sun.id, amount_paise=6_500_000, issue_date=d(-65), due_date=d(-35), status="open"),
-        Invoice(invoice_no="INV-2002", customer_id=c_sun.id, amount_paise=4_500_000, issue_date=d(-45), due_date=d(-15), status="open"),
-        Invoice(invoice_no="INV-2003", customer_id=c_sun.id, amount_paise=3_000_000, issue_date=d(-25), due_date=d(5), status="open"),
-        Invoice(invoice_no="INV-2004", customer_id=c_sun.id, amount_paise=3_000_000, issue_date=d(-22), due_date=d(8), status="open"),
-        Invoice(invoice_no="INV-2005", customer_id=c_sun.id, amount_paise=2_200_000, issue_date=d(-50), due_date=d(-20), status="disputed", disputed_reason="Damaged goods claim"),
-
+        Invoice(
+            invoice_no="INV-2001",
+            customer_id=c_sun.id,
+            amount_paise=6_500_000,
+            issue_date=d(-65),
+            due_date=d(-35),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-2002",
+            customer_id=c_sun.id,
+            amount_paise=4_500_000,
+            issue_date=d(-45),
+            due_date=d(-15),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-2003",
+            customer_id=c_sun.id,
+            amount_paise=3_000_000,
+            issue_date=d(-25),
+            due_date=d(5),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-2004",
+            customer_id=c_sun.id,
+            amount_paise=3_000_000,
+            issue_date=d(-22),
+            due_date=d(8),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-2005",
+            customer_id=c_sun.id,
+            amount_paise=2_200_000,
+            issue_date=d(-50),
+            due_date=d(-20),
+            status="disputed",
+            disputed_reason="Damaged goods claim",
+        ),
         # Kovai Electronics (empty note, 2% TDS case, partial payment)
-        Invoice(invoice_no="INV-3001", customer_id=c_kov.id, amount_paise=4_500_000, issue_date=d(-62), due_date=d(-32), status="open"),
-        Invoice(invoice_no="INV-3002", customer_id=c_kov.id, amount_paise=3_000_000, issue_date=d(-35), due_date=d(-5), status="open"),
-        Invoice(invoice_no="INV-3003", customer_id=c_kov.id, amount_paise=5_000_000, issue_date=d(-40), due_date=d(-10), status="open"),
-        Invoice(invoice_no="INV-3004", customer_id=c_kov.id, amount_paise=8_000_000, paid_paise=3_000_000, issue_date=d(-48), due_date=d(-18), status="partial"),
-        Invoice(invoice_no="INV-3005", customer_id=c_kov.id, amount_paise=1_200_000, issue_date=d(-15), due_date=d(15), status="open"),
-
+        Invoice(
+            invoice_no="INV-3001",
+            customer_id=c_kov.id,
+            amount_paise=4_500_000,
+            issue_date=d(-62),
+            due_date=d(-32),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-3002",
+            customer_id=c_kov.id,
+            amount_paise=3_000_000,
+            issue_date=d(-35),
+            due_date=d(-5),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-3003",
+            customer_id=c_kov.id,
+            amount_paise=5_000_000,
+            issue_date=d(-40),
+            due_date=d(-10),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-3004",
+            customer_id=c_kov.id,
+            amount_paise=8_000_000,
+            paid_paise=3_000_000,
+            issue_date=d(-48),
+            due_date=d(-18),
+            status="partial",
+        ),
+        Invoice(
+            invoice_no="INV-3005",
+            customer_id=c_kov.id,
+            amount_paise=1_200_000,
+            issue_date=d(-15),
+            due_date=d(15),
+            status="open",
+        ),
         # Deccan Pharma (no email, excess payment, promise-to-pay)
-        Invoice(invoice_no="INV-4001", customer_id=c_dec.id, amount_paise=3_500_000, issue_date=d(-58), due_date=d(-28), status="open"),
-        Invoice(invoice_no="INV-4002", customer_id=c_dec.id, amount_paise=2_000_000, issue_date=d(-39), due_date=d(-9), status="open", promise_to_pay_date=d(5)),
-        Invoice(invoice_no="INV-4003", customer_id=c_dec.id, amount_paise=1_500_000, issue_date=d(-32), due_date=d(-2), status="open"),
-        Invoice(invoice_no="INV-4004", customer_id=c_dec.id, amount_paise=2_750_000, issue_date=d(-12), due_date=d(18), status="open"),
-        Invoice(invoice_no="INV-4005", customer_id=c_dec.id, amount_paise=-500_000, issue_date=d(-10), due_date=d(-10), status="open"),  # Credit note
-
+        Invoice(
+            invoice_no="INV-4001",
+            customer_id=c_dec.id,
+            amount_paise=3_500_000,
+            issue_date=d(-58),
+            due_date=d(-28),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-4002",
+            customer_id=c_dec.id,
+            amount_paise=2_000_000,
+            issue_date=d(-39),
+            due_date=d(-9),
+            status="open",
+            promise_to_pay_date=d(5),
+        ),
+        Invoice(
+            invoice_no="INV-4003",
+            customer_id=c_dec.id,
+            amount_paise=1_500_000,
+            issue_date=d(-32),
+            due_date=d(-2),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-4004",
+            customer_id=c_dec.id,
+            amount_paise=2_750_000,
+            issue_date=d(-12),
+            due_date=d(18),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-4005",
+            customer_id=c_dec.id,
+            amount_paise=-500_000,
+            issue_date=d(-10),
+            due_date=d(-10),
+            status="open",
+        ),  # Credit note
         # Metro Logistics (single exact, small partial, large set)
-        Invoice(invoice_no="INV-5001", customer_id=c_met.id, amount_paise=4_200_000, issue_date=d(-44), due_date=d(-14), status="open"),
-        Invoice(invoice_no="INV-5002", customer_id=c_met.id, amount_paise=1_950_000, issue_date=d(-36), due_date=d(-6), status="open"),
-        Invoice(invoice_no="INV-5003", customer_id=c_met.id, amount_paise=9_000_000, issue_date=d(-52), due_date=d(-22), status="open"),
-        Invoice(invoice_no="INV-5004", customer_id=c_met.id, amount_paise=1_600_000, issue_date=d(-18), due_date=d(12), status="open"),
-        Invoice(invoice_no="INV-5005", customer_id=c_met.id, amount_paise=2_800_000, issue_date=d(-8), due_date=d(22), status="open"),
+        Invoice(
+            invoice_no="INV-5001",
+            customer_id=c_met.id,
+            amount_paise=4_200_000,
+            issue_date=d(-44),
+            due_date=d(-14),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-5002",
+            customer_id=c_met.id,
+            amount_paise=1_950_000,
+            issue_date=d(-36),
+            due_date=d(-6),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-5003",
+            customer_id=c_met.id,
+            amount_paise=9_000_000,
+            issue_date=d(-52),
+            due_date=d(-22),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-5004",
+            customer_id=c_met.id,
+            amount_paise=1_600_000,
+            issue_date=d(-18),
+            due_date=d(12),
+            status="open",
+        ),
+        Invoice(
+            invoice_no="INV-5005",
+            customer_id=c_met.id,
+            amount_paise=2_800_000,
+            issue_date=d(-8),
+            due_date=d(22),
+            status="open",
+        ),
     ]
     db.add_all(invoices)
     db.flush()
@@ -165,9 +342,10 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
             entity_type="system",
             entity_id="demo",
             before_json="{}",
-            after_json=json.dumps({"customers": len(customers), "invoices": len(invoices), "bank_txns": len(raw_txns)}),
+            after_json=json.dumps(
+                {"customers": len(customers), "invoices": len(invoices), "bank_txns": len(raw_txns)}
+            ),
         )
     )
     db.commit()
     return {"customers": len(customers), "invoices": len(invoices), "bank_txns": len(raw_txns)}
-

@@ -1,40 +1,6 @@
 import io
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.db import Base, get_db
-from app.main import create_app
 from app.models import Customer, Invoice, Suggestion
-from app.seed.data import reset_and_seed
-
-
-@pytest.fixture()
-def client_and_db():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-        future=True,
-    )
-    Base.metadata.create_all(bind=engine)
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
-
-    with TestingSession() as db:
-        reset_and_seed(db)
-
-    app = create_app()
-
-    def override_get_db():
-        with TestingSession() as db:
-            yield db
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as client:
-        yield client, TestingSession
 
 
 def test_full_import_match_approve_and_idempotency(client_and_db) -> None:
@@ -53,7 +19,7 @@ def test_full_import_match_approve_and_idempotency(client_and_db) -> None:
 
     bank_csv = (
         "external_ref,amount,payer_name,note,txn_date\n"
-        "UTR-9100,\"15,000\",Test Corp,INV-9100,2026-12-01\n"
+        'UTR-9100,"15,000",Test Corp,INV-9100,2026-12-01\n'
     )
     resp_bank = client.post(
         "/api/v1/imports/bank-statement",

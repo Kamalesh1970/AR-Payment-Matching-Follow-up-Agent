@@ -59,4 +59,3 @@ def test_csv_formula_injection_sanitized() -> None:
     assert sanitize_csv_cell("=CMD|' /C calc'!A0") == "'=CMD|' /C calc'!A0"
     assert sanitize_csv_cell("+1+1") == "'+1+1"
     assert sanitize_csv_cell("normal text") == "normal text"
-

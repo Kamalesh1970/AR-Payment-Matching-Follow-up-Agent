@@ -73,4 +73,3 @@ def serialize_txn(
         best_suggestion=best,
         suggestions=sugg_outs,
     )
-

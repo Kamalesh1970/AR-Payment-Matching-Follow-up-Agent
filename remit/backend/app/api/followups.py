@@ -37,4 +37,3 @@ def snooze_followup_endpoint(
     db: Session = Depends(get_db),
 ) -> dict:
     return snooze_invoice_followup(db, invoice_id, body.promise_to_pay_date)
-

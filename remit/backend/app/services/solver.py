@@ -32,7 +32,9 @@ def _solve_combinations(
         for combo in itertools.combinations(candidates, r):
             total = sum(inv.outstanding_paise for inv in combo)
             if abs(payment_paise - total) <= tolerance:
-                results.append(SolverSubset(invoices=list(combo), matched_total_paise=total, cap_hit=False))
+                results.append(
+                    SolverSubset(invoices=list(combo), matched_total_paise=total, cap_hit=False)
+                )
     return results
 
 
@@ -120,4 +122,3 @@ def find_candidate_subsets(
             )
 
     return subsets
-
