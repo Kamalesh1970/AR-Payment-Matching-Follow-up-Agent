@@ -13,7 +13,14 @@ import {
   ScrollText,
   Upload,
 } from 'lucide-react'
-import { api, clearTokens, getStoredTokens, setSessionExpiredHandler } from './api/client'
+import {
+  api,
+  clearTokens,
+  getStoredTokens,
+  pingHealth,
+  setApiUnreachableHandler,
+  setSessionExpiredHandler,
+} from './api/client'
 import { AuditView } from './features/audit/AuditView'
 import { LoginView } from './features/auth/LoginView'
 import { DashboardView } from './features/dashboard/DashboardView'
@@ -40,6 +47,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [serverWaking, setServerWaking] = useState(false)
   const [tab, setTab] = useState<NavTab>('matching')
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(
     null
@@ -53,10 +61,23 @@ export default function App() {
     }, 3500)
   }, [])
 
+  const retryHealth = useCallback(async () => {
+    const ok = await pingHealth()
+    if (ok) {
+      setServerWaking(false)
+    }
+  }, [])
+
   useEffect(() => {
     setSessionExpiredHandler(() => {
       setUser(null)
       setSessionExpired(true)
+    })
+    setApiUnreachableHandler(() => {
+      setServerWaking(true)
+    })
+    pingHealth().then((ok) => {
+      if (!ok) setServerWaking(true)
     })
     const { access } = getStoredTokens()
     if (!access) {
@@ -72,6 +93,39 @@ export default function App() {
       })
       .finally(() => setCheckingAuth(false))
   }, [])
+
+  useEffect(() => {
+    if (!serverWaking) return
+    const timer = window.setInterval(() => {
+      void retryHealth()
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [serverWaking, retryHealth])
+
+  if (serverWaking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm max-w-md w-full p-6 text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto" />
+          <div className="space-y-1">
+            <h1 className="text-base font-semibold text-slate-900">
+              The server is starting up, this can take up to a minute
+            </h1>
+            <p className="text-xs text-slate-500">
+              Retrying automatically every few seconds...
+            </p>
+          </div>
+          <button
+            onClick={() => void retryHealth()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Retry now
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (checkingAuth) {
     return (

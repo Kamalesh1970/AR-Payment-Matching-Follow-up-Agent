@@ -17,15 +17,32 @@ import type {
   User,
 } from '../types'
 
-const BASE = '/api/v1'
+import { API_BASE_URL } from '../lib/env'
+
+const BASE = API_BASE_URL
+const HEALTH_URL = BASE.replace(/\/api\/v1$/, '') + '/health'
 const ACCESS_KEY = 'remit_access_token'
 const REFRESH_KEY = 'remit_refresh_token'
 
 let refreshPromise: Promise<string | null> | null = null
 let onSessionExpired: (() => void) | null = null
+let onApiUnreachable: (() => void) | null = null
 
 export function setSessionExpiredHandler(cb: () => void) {
   onSessionExpired = cb
+}
+
+export function setApiUnreachableHandler(cb: () => void) {
+  onApiUnreachable = cb
+}
+
+export async function pingHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(HEALTH_URL)
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
 export function getStoredTokens() {
@@ -95,7 +112,17 @@ async function request<T>(path: string, init?: RequestInit, retry = true): Promi
   if (access) {
     headers['Authorization'] = `Bearer ${access}`
   }
-  const res = await fetch(`${BASE}${path}`, { ...init, headers: { ...headers, ...init?.headers } })
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, { ...init, headers: { ...headers, ...init?.headers } })
+  } catch {
+    onApiUnreachable?.()
+    throw new ApiError('The server is starting up, this can take up to a minute', 'API_UNREACHABLE', 503)
+  }
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    onApiUnreachable?.()
+    throw new ApiError('The server is starting up, this can take up to a minute', 'API_UNREACHABLE', res.status)
+  }
   if (res.status === 401 && retry && !path.startsWith('/auth/')) {
     const newAccess = await refreshAccessToken()
     if (newAccess) {
