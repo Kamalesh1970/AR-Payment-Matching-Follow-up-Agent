@@ -78,7 +78,13 @@ def create_refresh_token(
     return raw, rt
 
 
-def authenticate_user(db: Session, email: str, password: str, settings: Settings) -> User:
+def authenticate_user(
+    db: Session,
+    email: str,
+    password: str,
+    settings: Settings,
+    client_ip: str = "unknown",
+) -> User:
     norm_email = email.strip().lower()
     user = db.query(User).filter(User.email == norm_email).first()
     if user is None:
@@ -87,7 +93,7 @@ def authenticate_user(db: Session, email: str, password: str, settings: Settings
             action="LOGIN_FAILED",
             entity_type="user",
             entity_id=norm_email,
-            after={"reason": "unknown_email"},
+            after={"reason": "unknown_email", "ip": client_ip},
             actor="anonymous",
         )
         db.commit()
@@ -107,7 +113,7 @@ def authenticate_user(db: Session, email: str, password: str, settings: Settings
                 action="ACCOUNT_LOCKED",
                 entity_type="user",
                 entity_id=user.id,
-                after={"failed_attempts": user.failed_login_attempts},
+                after={"failed_attempts": user.failed_login_attempts, "ip": client_ip},
                 actor=f"user:{user.id}",
             )
         else:
@@ -116,7 +122,7 @@ def authenticate_user(db: Session, email: str, password: str, settings: Settings
                 action="LOGIN_FAILED",
                 entity_type="user",
                 entity_id=user.id,
-                after={"failed_attempts": user.failed_login_attempts},
+                after={"failed_attempts": user.failed_login_attempts, "ip": client_ip},
                 actor=f"user:{user.id}",
             )
         db.commit()
@@ -132,7 +138,7 @@ def authenticate_user(db: Session, email: str, password: str, settings: Settings
         action="LOGIN_SUCCESS",
         entity_type="user",
         entity_id=user.id,
-        after={"role": user.role},
+        after={"role": user.role, "ip": client_ip},
         actor=f"user:{user.id}",
     )
     db.commit()

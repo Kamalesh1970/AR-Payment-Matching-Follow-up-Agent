@@ -39,14 +39,22 @@ def _user_out(user: User) -> dict:
     ).model_dump()
 
 
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/login", response_model=dict)
 def login(
     body: LoginRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    user = authenticate_user(db, body.email, body.password, settings)
+    user = authenticate_user(db, body.email, body.password, settings, client_ip=_client_ip(request))
     access = create_access_token(user, settings)
     refresh, _ = create_refresh_token(db, user, settings)
     db.commit()
