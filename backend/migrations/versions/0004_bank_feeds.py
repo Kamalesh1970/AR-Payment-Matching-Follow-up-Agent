@@ -42,4 +42,3 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_column("bank_txns", "parent_txn_id")
     op.drop_table("feed_events")
-

@@ -33,7 +33,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["txn_id"], ["bank_txns.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_decision_training_rows_suggestion_id", "decision_training_rows", ["suggestion_id"])
+    op.create_index(
+        "ix_decision_training_rows_suggestion_id", "decision_training_rows", ["suggestion_id"]
+    )
 
     op.create_table(
         "ranker_models",
@@ -70,4 +72,3 @@ def downgrade() -> None:
     op.drop_column("suggestions", "rule_confidence")
     op.drop_table("ranker_models")
     op.drop_table("decision_training_rows")
-

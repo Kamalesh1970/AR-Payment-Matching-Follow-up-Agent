@@ -27,20 +27,24 @@ def upgrade() -> None:
         sa.Column("source", sa.String(length=64), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("base_currency", "quote_currency", "as_of_date", "source", name="uq_fx_rate"),
+        sa.UniqueConstraint(
+            "base_currency", "quote_currency", "as_of_date", "source", name="uq_fx_rate"
+        ),
     )
     op.create_index("ix_fx_rates_base_currency", "fx_rates", ["base_currency"])
     op.create_index("ix_fx_rates_quote_currency", "fx_rates", ["quote_currency"])
     op.create_index("ix_fx_rates_as_of_date", "fx_rates", ["as_of_date"])
 
     op.add_column(
-        "customers", sa.Column("usual_currency", sa.String(length=3), nullable=False, server_default="INR")
+        "customers",
+        sa.Column("usual_currency", sa.String(length=3), nullable=False, server_default="INR"),
     )
     op.add_column(
         "invoices", sa.Column("currency", sa.String(length=3), nullable=False, server_default="INR")
     )
     op.add_column(
-        "bank_txns", sa.Column("currency", sa.String(length=3), nullable=False, server_default="INR")
+        "bank_txns",
+        sa.Column("currency", sa.String(length=3), nullable=False, server_default="INR"),
     )
     op.add_column(
         "suggestions",
@@ -71,4 +75,3 @@ def downgrade() -> None:
     op.drop_column("invoices", "currency")
     op.drop_column("customers", "usual_currency")
     op.drop_table("fx_rates")
-

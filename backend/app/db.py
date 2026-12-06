@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.config import get_settings
+from app.config import get_settings, normalize_db_url
 
 
 class Base(DeclarativeBase):
@@ -13,12 +13,13 @@ class Base(DeclarativeBase):
 
 def _build_engine():
     settings = get_settings()
+    db_url = normalize_db_url(settings.database_url)
     connect_args: dict[str, Any] = {}
-    if settings.database_url.startswith("sqlite"):
+    if db_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
-    eng = create_engine(settings.database_url, connect_args=connect_args, future=True)
+    eng = create_engine(db_url, connect_args=connect_args, future=True)
 
-    if settings.database_url.startswith("sqlite"):
+    if db_url.startswith("sqlite"):
 
         @event.listens_for(eng, "connect")
         def _set_sqlite_pragma(dbapi_conn, _connection_record):

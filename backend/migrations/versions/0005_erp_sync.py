@@ -66,4 +66,3 @@ def downgrade() -> None:
     op.drop_column("customers", "external_id")
     op.drop_table("erp_outbox")
     op.drop_table("sync_state")
-
