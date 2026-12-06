@@ -45,3 +45,4 @@ Assumed payload structure:
 ### Oracle NetSuite
 - **Permissions**: `Transactions (CustomerPayment: Create, Invoice: View)`, `Lists (Customers: View)`
 - **Mapping**: `internalId -> external_id`, `tranId -> invoice_no`, `total -> amount_minor`, `currency.refName -> currency`, `customerPayment -> post_receipt`.
+

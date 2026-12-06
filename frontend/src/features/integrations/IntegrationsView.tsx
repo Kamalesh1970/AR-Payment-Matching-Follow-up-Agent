@@ -242,3 +242,4 @@ export function IntegrationsView({ role, onToast }: Props) {
     </div>
   )
 }
+

@@ -120,3 +120,4 @@ export function FxRatesView({ role, onToast }: Props) {
     </div>
   )
 }
+

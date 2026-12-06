@@ -29,3 +29,4 @@ Webhooks to `POST /api/v1/feeds/{provider_id}/webhook` require:
 
 - Secrets (`JWT_SECRET_KEY`, `BANK_FEED_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`) are read from environment variables via `Settings` and never logged or committed.
 - `.env` is excluded by `.gitignore`; `.env.example` holds non-production defaults only.
+
