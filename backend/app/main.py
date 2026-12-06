@@ -20,7 +20,7 @@ from app.api import (
     suggestions,
     transactions,
 )
-from app.config import get_settings
+from app.config import Settings, get_settings, validate_production_settings
 from app.db import SessionLocal, engine, get_db
 from app.exceptions import register_exception_handlers
 from app.models import Customer
@@ -40,8 +40,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def create_app(override_settings: Settings | None = None) -> FastAPI:
+    settings = override_settings or get_settings()
+    validate_production_settings(settings)
     app = FastAPI(
         title="Remit AR Agent API",
         version="1.0.0",

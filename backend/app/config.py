@@ -1,7 +1,19 @@
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEFAULT_DEV_SECRET = "remit-dev-secret-change-in-production-001"
+_DEFAULT_DEV_WEBHOOK_SECRET = "remit-webhook-dev-secret-change-in-prod"
+_KNOWN_PLACEHOLDER_SECRETS = {
+    _DEFAULT_DEV_SECRET,
+    _DEFAULT_DEV_WEBHOOK_SECRET,
+    "changeme",
+    "secret",
+    "replace-me",
+    "your-secret-key",
+}
 
 
 def normalize_db_url(url: str) -> str:
@@ -16,8 +28,12 @@ def normalize_db_url(url: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True
+    )
 
+    environment: Literal["development", "production"] = "development"
+    seed_demo_data: bool = False
     database_url: str = "sqlite:///./remit.db"
     anthropic_api_key: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -56,7 +72,10 @@ class Settings(BaseSettings):
     max_csv_rows: int = 5000
 
     # Auth & RBAC
-    jwt_secret_key: str = "remit-dev-secret-change-in-production-001"
+    jwt_secret_key: str = Field(
+        default=_DEFAULT_DEV_SECRET,
+        validation_alias=AliasChoices("SECRET_KEY", "JWT_SECRET_KEY"),
+    )
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
@@ -75,7 +94,10 @@ class Settings(BaseSettings):
     currency_mismatch_penalty: float = 0.10
 
     # Bank feed webhooks & queue
-    bank_feed_webhook_secret: str = "remit-webhook-dev-secret-change-in-prod"
+    bank_feed_webhook_secret: str = Field(
+        default=_DEFAULT_DEV_WEBHOOK_SECRET,
+        validation_alias=AliasChoices("WEBHOOK_SECRET", "BANK_FEED_WEBHOOK_SECRET"),
+    )
     bank_feed_timestamp_tolerance_sec: int = 300
     bank_feed_max_payload_bytes: int = 262_144
     bank_feed_max_retries: int = 3
@@ -96,7 +118,30 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins: list[str] = []
+        for raw in self.cors_origins.split(","):
+            cleaned = raw.strip().rstrip("/")
+            if cleaned:
+                origins.append(cleaned)
+        return origins
+
+
+def validate_production_settings(settings: Settings) -> None:
+    if settings.environment != "production":
+        return
+
+    for name, val in (
+        ("SECRET_KEY", settings.jwt_secret_key),
+        ("WEBHOOK_SECRET", settings.bank_feed_webhook_secret),
+    ):
+        stripped = val.strip()
+        if not stripped or len(stripped) < 32 or stripped in _KNOWN_PLACEHOLDER_SECRETS:
+            raise ValueError(
+                f"{name} must be at least 32 characters and not a default placeholder in production"
+            )
+
+    if "*" in settings.cors_origin_list:
+        raise ValueError("CORS_ORIGINS cannot contain '*' when ENVIRONMENT=production")
 
 
 @lru_cache
