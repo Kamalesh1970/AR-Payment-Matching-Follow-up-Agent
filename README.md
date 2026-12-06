@@ -96,6 +96,36 @@ See [docs/matching-algorithm.md](docs/matching-algorithm.md) for full details.
 
 ## Quick Start
 
+### Live Demo
+
+- **Web App**: `https://<your-remit-web>.onrender.com`
+- **API Docs**: `https://<your-remit-api>.onrender.com/docs`
+
+### Deployment (Render)
+
+Remit deploys as three Render services defined in [render.yaml](render.yaml):
+- `remit-db`: Managed PostgreSQL (`free` plan)
+- `remit-api`: Python 3.11.9 web service (`rootDir: backend`, `startCommand: bash start.sh`, `healthCheckPath: /health`)
+- `remit-web`: Static site (`rootDir: frontend`, `npm ci && npm run build`, `staticPublishPath: dist`, rewrite `/* -> /index.html`)
+
+**Blueprint Steps**:
+1. Push this repo to GitHub, then in Render choose **New -> Blueprint** and select the repository.
+2. After the first deploy creates both URLs, set the two remaining environment variables in the Render dashboard:
+   - On `remit-api`: `CORS_ORIGINS=https://<your-remit-web>.onrender.com` (exact origin, no trailing slash, never `*` in production).
+   - On `remit-web`: `VITE_API_URL=https://<your-remit-api>.onrender.com/api/v1` (include `/api/v1`).
+3. **Important**: Vite bakes `VITE_API_URL` into the static bundle at build time, so trigger a **Manual Deploy -> Clear build cache & deploy** on `remit-web` after setting `VITE_API_URL`.
+
+**Seeding & Free-Tier Notes**:
+- `remit-api` sets `SEED_DEMO_DATA=true` in `render.yaml`, which seeds the 5 demo customers, 25 invoices, 12 bank credits, and demo users once on first startup when `customers` is empty. Set `SEED_DEMO_DATA=false` for real environments—demo users are for demo use only.
+- On Render's free tier, `remit-api` sleeps after inactivity. The frontend detects `502/503/504` or network errors and displays `"The server is starting up, this can take up to a minute"` with automatic 4-second retries.
+
+| Symptom | Likely Cause | Fix |
+| --- | --- | --- |
+| `SECRET_KEY must be at least 32 characters` on boot | Placeholder or short secret in `ENVIRONMENT=production` | Let Render `generateValue: true` create `SECRET_KEY` and `WEBHOOK_SECRET` |
+| CORS error in browser | Missing/mismatched `CORS_ORIGINS` | Set `CORS_ORIGINS=https://<your-remit-web>.onrender.com` on `remit-api` |
+| Frontend still calls `localhost:8000` | `remit-web` was built before `VITE_API_URL` was set | Set `VITE_API_URL` on `remit-web` and trigger a rebuild |
+| `404` on browser refresh of sub-routes | Missing SPA rewrite | Verify `render.yaml` rewrite `/* -> /index.html` and `frontend/public/_redirects` |
+
 ### Docker (3 commands)
 
 ```bash
