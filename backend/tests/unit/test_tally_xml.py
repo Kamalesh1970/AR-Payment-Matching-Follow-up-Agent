@@ -24,4 +24,3 @@ def test_tally_receipt_xml_golden_structure() -> None:
     assert bill_name == "INV-1041"
     amt = voucher.findtext(".//BILLALLOCATIONS.LIST/AMOUNT")
     assert amt == "60000.00"
-

@@ -5,13 +5,15 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.exceptions import ConflictError, NotFoundError
+from app.ml.features import extract_feature_vector
+from app.ml.serving import predict_with_active_model
 from app.models import BankTxn, Customer, Invoice, Suggestion
 from app.services.audit import record_audit
 from app.services.candidates import identify_customer, select_candidates
 from app.services.currency import convert_minor_amount
 from app.services.extractor import get_extractor
 from app.services.fx import ManualRateProvider, RateQuote
-from app.services.scoring import score_subsets
+from app.services.scoring import determine_routing, score_subsets
 from app.services.solver import find_candidate_subsets
 
 
@@ -128,6 +130,17 @@ def run_match_for_txn(
     )
 
     created: list[Suggestion] = []
+    cust_prior = 0
+    if customer_match.customer is not None:
+        cust_prior = (
+            db.query(BankTxn)
+            .filter(
+                BankTxn.payer_name == customer_match.customer.name,
+                BankTxn.status == "approved",
+            )
+            .count()
+        )
+
     for item in scored:
         inv_ids = [inv.id for inv in item.subset.invoices]
         snapshot = {
@@ -147,6 +160,31 @@ def run_match_for_txn(
             }
             for r in item.reasons
         ]
+        sig_vals = {r.signal: r.value for r in item.reasons}
+        features = extract_feature_vector(
+            signal_values=sig_vals,
+            payment_minor=txn.amount_paise,
+            matched_total_minor=item.subset.matched_total_paise,
+            invoices=item.subset.invoices,
+            candidate_count=len(convertible_candidates),
+            payment_currency=txn.currency,
+            cust_usual_currency=(
+                customer_match.customer.usual_currency if customer_match.customer else None
+            ),
+            cust_prior_approvals=cust_prior,
+        )
+        pred = predict_with_active_model(db, features, item.confidence, settings)
+        final_routing = determine_routing(pred.final_confidence, settings)
+        if pred.drift_detected:
+            reasons_payload.append(
+                {
+                    "signal": "feature_drift",
+                    "value": 1.0,
+                    "contribution": 0.0,
+                    "detail": "Live feature outside model training range",
+                }
+            )
+
         first_cross = next(
             (
                 quotes_used.get(inv.currency.upper())
@@ -167,8 +205,11 @@ def run_match_for_txn(
             variance_paise=item.variance.variance_paise,
             variance_type=item.variance.variance_type,
             variance_reason=item.variance.reason,
-            confidence=item.confidence,
-            routing=item.routing,
+            confidence=pred.final_confidence,
+            rule_confidence=item.confidence,
+            learned_confidence=pred.learned_confidence,
+            drift_detected=1 if pred.drift_detected else 0,
+            routing=final_routing,
             reasons_json=json.dumps(reasons_payload),
             status="pending",
         )

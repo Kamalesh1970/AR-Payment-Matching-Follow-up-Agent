@@ -66,10 +66,14 @@ def main() -> None:
     }
     k1 = f"sim-valid-{int(time.time())}"
     print("1. Valid credit:", send_event(args.url, "mock_bank", args.secret, k1, valid_payload))
-    print("2. Duplicate delivery:", send_event(args.url, "mock_bank", args.secret, k1, valid_payload))
+    print(
+        "2. Duplicate delivery:", send_event(args.url, "mock_bank", args.secret, k1, valid_payload)
+    )
     print(
         "3. Replayed timestamp (-600s):",
-        send_event(args.url, "mock_bank", args.secret, f"{k1}-old", valid_payload, ts_offset_sec=-600),
+        send_event(
+            args.url, "mock_bank", args.secret, f"{k1}-old", valid_payload, ts_offset_sec=-600
+        ),
     )
     malformed = {"events": [{"external_ref": "", "amount": "bad", "payer_name": ""}]}
     print(
@@ -80,4 +84,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

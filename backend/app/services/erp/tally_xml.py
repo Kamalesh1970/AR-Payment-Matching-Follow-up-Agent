@@ -67,4 +67,3 @@ def generate_tally_receipt_xml(
         "  </BODY>\n"
         "</ENVELOPE>\n"
     )
-

@@ -46,4 +46,3 @@ class NetSuiteConnector:
 
     def health_check(self) -> dict[str, Any]:
         return {"connector": self.name, "ok": False, "reason": "Interface skeleton only"}
-

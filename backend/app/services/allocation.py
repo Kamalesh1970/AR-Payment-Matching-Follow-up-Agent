@@ -6,7 +6,16 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
-from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion, User
+from app.ml.features import FEATURE_VERSION, extract_feature_vector
+from app.models import (
+    Allocation,
+    BankTxn,
+    Customer,
+    DecisionTrainingRow,
+    Invoice,
+    Suggestion,
+    User,
+)
 from app.services.audit import record_audit
 from app.services.currency import convert_minor_amount
 from app.services.erp import get_erp_connector
@@ -305,6 +314,13 @@ def approve_suggestion(
         after=after_state,
         actor=actor,
     )
+    _record_training_decision(
+        db,
+        sugg=sugg,
+        txn=txn,
+        invoices=invoices,
+        decision="approved_edited" if (overridden or sugg.was_overridden) else "approved_as_is",
+    )
     db.commit()
 
     # Enqueue ERP outbox and attempt push (never rolls back human approval on failure)
@@ -365,5 +381,44 @@ def reject_suggestion(db: Session, suggestion_id: int, actor: str = "finance_use
         after={"status": "rejected"},
         actor=actor,
     )
+    if txn is not None:
+        inv_ids = json.loads(sugg.invoice_ids_json)
+        invs = db.query(Invoice).filter(Invoice.id.in_(inv_ids)).all() if inv_ids else []
+        _record_training_decision(db, sugg=sugg, txn=txn, invoices=invs, decision="rejected")
     db.commit()
     return {"status": "rejected", "suggestion_id": sugg.id, "txn_id": sugg.txn_id}
+
+
+def _record_training_decision(
+    db: Session,
+    sugg: Suggestion,
+    txn: BankTxn,
+    invoices: list[Invoice],
+    decision: str,
+) -> None:
+    reasons_list = json.loads(sugg.reasons_json or "[]")
+    sig_vals = {r["signal"]: float(r.get("value", 0.0)) for r in reasons_list if "signal" in r}
+    features = extract_feature_vector(
+        signal_values=sig_vals,
+        payment_minor=txn.amount_paise,
+        matched_total_minor=sugg.matched_total_paise,
+        invoices=invoices,
+        candidate_count=len(invoices),
+        payment_currency=txn.currency,
+        cust_usual_currency=None,
+        cust_prior_approvals=0,
+    )
+    db.add(
+        DecisionTrainingRow(
+            suggestion_id=sugg.id,
+            txn_id=txn.id,
+            decision=decision,
+            label=1 if decision == "approved_as_is" else 0,
+            is_synthetic=False,
+            feature_version=FEATURE_VERSION,
+            features_json=json.dumps(features),
+            rule_confidence=(
+                sugg.rule_confidence if sugg.rule_confidence is not None else sugg.confidence
+            ),
+        )
+    )

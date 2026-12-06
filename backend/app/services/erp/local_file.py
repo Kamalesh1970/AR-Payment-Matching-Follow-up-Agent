@@ -90,4 +90,3 @@ class LocalFileErpConnector:
             "inbox_exists": self._inbox.exists(),
             "outbox_dir": str(self._outbox),
         }
-

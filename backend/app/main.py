@@ -13,6 +13,7 @@ from app.api import (
     fx,
     imports,
     invoices,
+    ml,
     suggestions,
     transactions,
 )
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(fx.router, prefix=prefix)
     app.include_router(feeds.router, prefix=prefix)
     app.include_router(erp.router, prefix=prefix)
+    app.include_router(ml.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
 
     return app

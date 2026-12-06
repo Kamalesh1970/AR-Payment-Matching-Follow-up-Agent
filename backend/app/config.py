@@ -75,6 +75,14 @@ class Settings(BaseSettings):
     erp_circuit_failure_threshold: int = 3
     erp_circuit_reset_seconds: int = 60
 
+    # Calibrated ML ranker
+    ml_mode: str = "shadow"  # shadow | assist
+    ml_feature_version: str = "v1"
+    ml_models_dir: str = "./models"
+    ml_min_training_rows: int = 30
+    ml_min_val_precision: float = 0.55
+    ml_assist_max_delta: float = 0.10
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

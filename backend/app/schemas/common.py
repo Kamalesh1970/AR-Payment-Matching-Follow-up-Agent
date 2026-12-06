@@ -57,6 +57,9 @@ class SuggestionOut(BaseModel):
     variance_type: str
     variance_reason: str
     confidence: float
+    rule_confidence: float | None = None
+    learned_confidence: float | None = None
+    drift_detected: bool = False
     routing: str
     reasons: list[ReasonOut]
     status: str

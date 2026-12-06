@@ -7,4 +7,3 @@ def get_erp_connector(settings: Settings) -> ErpConnector:
     return LocalFileErpConnector(
         inbox_dir=settings.erp_inbox_dir, outbox_dir=settings.erp_outbox_dir
     )
-
