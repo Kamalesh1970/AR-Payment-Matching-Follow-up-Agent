@@ -8,36 +8,46 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react'
+import { api } from '../../api/client'
 import { RoutingBadge, TxnStatusBadge } from '../../components/Badges'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StateViews'
 import {
   useApproveSuggestion,
+  useInvalidateAll,
   useInvoices,
   useMatchAll,
   useMatchTxn,
   useRejectSuggestion,
   useTransactions,
 } from '../../hooks/useRemitQueries'
-import { formatINR, formatPct } from '../../lib/format'
-import type { BankTxn, Suggestion } from '../../types'
+import { formatCurrency, formatPct } from '../../lib/format'
+import type { BankTxn, Suggestion, UserRole } from '../../types'
 
 interface Props {
+  role: UserRole
   onToast: (msg: string, type?: 'success' | 'error' | 'info') => void
 }
 
-export function MatchingView({ onToast }: Props) {
+export function MatchingView({ role, onToast }: Props) {
   const [statusFilter, setStatusFilter] = useState<string>('')
+  const [currencyFilter, setCurrencyFilter] = useState<string>('')
   const [search, setSearch] = useState<string>('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [editedMap, setEditedMap] = useState<Record<number, number[]>>({})
   const [ackVarianceMap, setAckVarianceMap] = useState<Record<number, boolean>>({})
 
-  const txnQuery = useTransactions(statusFilter || undefined, search || undefined)
+  const txnQuery = useTransactions(
+    statusFilter || undefined,
+    search || undefined,
+    currencyFilter || undefined
+  )
   const invQuery = useInvoices()
+  const invalidate = useInvalidateAll()
   const matchAll = useMatchAll()
   const matchTxn = useMatchTxn()
   const approveSugg = useApproveSuggestion()
   const rejectSugg = useRejectSuggestion()
+  const canMutate = role !== 'VIEWER'
 
   const txns = useMemo(() => txnQuery.data?.items ?? [], [txnQuery.data])
   const invoices = useMemo(() => invQuery.data ?? [], [invQuery.data])
@@ -169,28 +179,42 @@ export function MatchingView({ onToast }: Props) {
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
           </select>
+          <select
+            value={currencyFilter}
+            onChange={(e) => setCurrencyFilter(e.target.value)}
+            aria-label="Filter by currency"
+            className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="">All currencies</option>
+            <option value="INR">INR</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+            <option value="JPY">JPY</option>
+          </select>
           <span className="text-xs text-slate-400 hidden sm:inline">
             Shortcuts: j/k move, a approve, r reject
           </span>
         </div>
 
-        <button
-          onClick={() =>
-            matchAll.mutate(undefined, {
-              onSuccess: (r) => onToast(`Processed ${r.processed} credits, ${r.matched} matched`),
-              onError: (e) => onToast(e.message, 'error'),
-            })
-          }
-          disabled={matchAll.isPending}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 shadow-sm"
-        >
-          {matchAll.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Sparkles className="w-4 h-4" />
-          )}
-          Match All
-        </button>
+        {canMutate && (
+          <button
+            onClick={() =>
+              matchAll.mutate(undefined, {
+                onSuccess: (r) => onToast(`Processed ${r.processed} credits, ${r.matched} matched`),
+                onError: (e) => onToast(e.message, 'error'),
+              })
+            }
+            disabled={matchAll.isPending}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 shadow-sm"
+          >
+            {matchAll.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            Match All
+          </button>
+        )}
       </div>
 
       {txns.length === 0 ? (
@@ -231,7 +255,7 @@ export function MatchingView({ onToast }: Props) {
                     </div>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="text-base font-bold text-slate-900">
-                        {formatINR(txn.amount_paise)}
+                        {formatCurrency(txn.amount_paise, txn.currency)}
                       </span>
                       {txn.best_suggestion && <RoutingBadge routing={txn.best_suggestion.routing} />}
                     </div>
@@ -259,7 +283,7 @@ export function MatchingView({ onToast }: Props) {
                     <p className="text-sm text-slate-600 mt-1">
                       Amount:{' '}
                       <span className="font-semibold text-slate-900">
-                        {formatINR(selectedTxn.amount_paise)}
+                        {formatCurrency(selectedTxn.amount_paise, selectedTxn.currency)}
                       </span>
                       {' • '}Date: {selectedTxn.txn_date}
                       {' • '}Note:{' '}
@@ -273,7 +297,7 @@ export function MatchingView({ onToast }: Props) {
                     </p>
                   </div>
 
-                  {selectedTxn.status !== 'approved' && (
+                  {canMutate && selectedTxn.status !== 'approved' && (
                     <button
                       onClick={() =>
                         matchTxn.mutate(selectedTxn.id, {
@@ -366,16 +390,29 @@ export function MatchingView({ onToast }: Props) {
                               )}
                             </div>
 
-                            <div className="flex items-center gap-3 min-w-[180px]">
+                            <div className="flex items-center gap-3 min-w-[220px]">
                               <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                                 <div
                                   className={`h-full ${barColor} rounded-full`}
                                   style={{ width: `${confPct}%` }}
                                 />
                               </div>
-                              <span className="text-xs font-semibold text-slate-700 w-10 text-right">
-                                {formatPct(sugg.confidence)}
+                              <span
+                                className="text-xs font-semibold text-slate-700 text-right whitespace-nowrap"
+                                title="Rule score is deterministic; Learned score is from calibrated model (shadow mode never changes routing)"
+                              >
+                                Rule: {formatPct(sugg.rule_confidence ?? sugg.confidence)}
+                                {sugg.learned_confidence !== null && (
+                                  <span className="ml-1.5 text-indigo-600">
+                                    • Learned: {formatPct(sugg.learned_confidence)}
+                                  </span>
+                                )}
                               </span>
+                              {sugg.drift_detected && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
+                                  Drift
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -384,13 +421,18 @@ export function MatchingView({ onToast }: Props) {
                               <AlertTriangle className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
                               <div className="text-xs text-rose-900">
                                 <span className="font-bold">
-                                  {varType} PAYMENT of {formatINR(absVar)} ({pct}%)
+                                  {varType} PAYMENT of {formatCurrency(absVar, selectedTxn.currency)} ({pct}%)
                                 </span>
                                 {' • '}
                                 <span>{sugg.variance_reason}</span>
                                 <div className="text-rose-700 mt-0.5">
-                                  Allocated Invoices: {formatINR(allocatedTotal)} vs Payment:{' '}
-                                  {formatINR(selectedTxn.amount_paise)}
+                                  Allocated Invoices: {formatCurrency(allocatedTotal, selectedTxn.currency)} vs Payment:{' '}
+                                  {formatCurrency(selectedTxn.amount_paise, selectedTxn.currency)}
+                                  {sugg.fx_rate_used && (
+                                    <span className="ml-2 font-mono">
+                                      (FX {sugg.fx_rate_used} on {sugg.fx_rate_date})
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -400,7 +442,7 @@ export function MatchingView({ onToast }: Props) {
                           <div className="mt-4">
                             <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">
                               Invoices ({selectedIds.length} selected • Total{' '}
-                              {formatINR(allocatedTotal)})
+                              {formatCurrency(allocatedTotal, selectedTxn.currency)})
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               {candidateIds.map((invId) => {
@@ -438,7 +480,7 @@ export function MatchingView({ onToast }: Props) {
                                       </div>
                                     </div>
                                     <span className="font-semibold text-slate-900">
-                                      {formatINR(inv.outstanding_paise)}
+                                      {formatCurrency(inv.outstanding_paise, inv.currency)}
                                     </span>
                                   </label>
                                 )
@@ -468,7 +510,7 @@ export function MatchingView({ onToast }: Props) {
                             </div>
                           </div>
 
-                          {isActionable && (
+                          {canMutate && isActionable && (
                             <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                               {overridden && liveVariance !== 0 ? (
                                 <label className="inline-flex items-center gap-2 text-xs text-rose-800 font-medium cursor-pointer">
@@ -483,13 +525,35 @@ export function MatchingView({ onToast }: Props) {
                                     }
                                     className="rounded border-rose-300 text-rose-600"
                                   />
-                                  Acknowledge edited allocation variance ({formatINR(absVar)})
+                                  Acknowledge edited allocation variance ({formatCurrency(absVar, selectedTxn.currency)})
                                 </label>
                               ) : (
                                 <span />
                               )}
 
                               <div className="flex items-center gap-2">
+                                {overridden && (
+                                  <button
+                                    onClick={async () => {
+                                      try {
+                                        await api.editSuggestion(sugg.id, {
+                                          invoice_ids: selectedIds,
+                                          acknowledge_variance: ackVarianceMap[sugg.id] ?? false,
+                                        })
+                                        await invalidate()
+                                        onToast('Submitted edited allocation for checker approval')
+                                      } catch (err) {
+                                        onToast(
+                                          err instanceof Error ? err.message : 'Submit edit failed',
+                                          'error'
+                                        )
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100"
+                                  >
+                                    Submit Edit
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => handleReject(sugg.id)}
                                   disabled={rejectSugg.isPending}

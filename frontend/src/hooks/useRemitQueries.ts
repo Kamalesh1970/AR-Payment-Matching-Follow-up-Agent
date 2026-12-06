@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 
-export function useTransactions(status?: string, q?: string) {
+export function useTransactions(status?: string, q?: string, currency?: string) {
   return useQuery({
-    queryKey: ['transactions', status ?? '', q ?? ''],
-    queryFn: () => api.getTransactions(status, q),
+    queryKey: ['transactions', status ?? '', q ?? '', currency ?? ''],
+    queryFn: () => api.getTransactions(status, q, currency),
   })
 }
 
@@ -29,11 +29,35 @@ export function useAudit(entity?: string) {
   })
 }
 
-export function useMetrics() {
+export function useMetrics(reportingCurrency?: string) {
   return useQuery({
-    queryKey: ['metrics'],
-    queryFn: api.getMetrics,
+    queryKey: ['metrics', reportingCurrency ?? 'INR'],
+    queryFn: () => api.getMetrics(reportingCurrency),
   })
+}
+
+export function useFxRates() {
+  return useQuery({ queryKey: ['fx-rates'], queryFn: api.getFxRates })
+}
+
+export function useFeedStatus() {
+  return useQuery({ queryKey: ['feed-status'], queryFn: api.getFeedStatus })
+}
+
+export function useFeedEvents() {
+  return useQuery({ queryKey: ['feed-events'], queryFn: api.getFeedEvents })
+}
+
+export function useErpStatus() {
+  return useQuery({ queryKey: ['erp-status'], queryFn: api.getErpStatus })
+}
+
+export function useErpOutbox() {
+  return useQuery({ queryKey: ['erp-outbox'], queryFn: api.getErpOutbox })
+}
+
+export function useModels() {
+  return useQuery({ queryKey: ['models'], queryFn: api.getModels })
 }
 
 export function useInvalidateAll() {

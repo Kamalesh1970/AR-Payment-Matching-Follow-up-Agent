@@ -21,12 +21,12 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Lint with ruff and black
         run: |
-          ruff check app tests
-          black --check app tests
+          ruff check app tests scripts
+          black --check app tests scripts
       - name: Run migrations and pytest
         run: |
           alembic upgrade head
-          pytest --cov=app/services --cov-report=term-missing
+          pytest --cov=app/services --cov=app/ml --cov-report=term-missing
 
   frontend:
     runs-on: ubuntu-latest

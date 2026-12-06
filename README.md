@@ -3,8 +3,8 @@
 Deterministic Accounts Receivable payment matching and overdue follow-up agent with mandatory human approval.
 
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-blue)
-![Tests](https://img.shields.io/badge/tests-22%20passed-brightgreen)
-![Coverage](https://img.shields.io/badge/services%20coverage-88%25-green)
+![Tests](https://img.shields.io/badge/tests-47%20passed-brightgreen)
+![Coverage](https://img.shields.io/badge/services%20%2B%20ml%20coverage-88%25-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 > Screenshot / Demo GIF placeholder: Start the app locally, open `http://localhost:5173`, click **Match All**, select **ABC TRDRS (₹1,45,000)**, and capture the Matching screen showing the ₹5,000 SHORT variance banner and signal breakdown.
@@ -146,13 +146,51 @@ npm run dev -- --port 5173
 | `AMBIGUITY_GAP_THRESHOLD` | `0.05` | Gap below which top-2 ties route to `REVIEW` |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
 
+## Authentication and RBAC
+
+JWT Bearer access tokens (`15m` expiry) with rotating SHA-256 hashed refresh tokens (`7d`), reuse family revocation, login lockout after 5 failures, and server-side maker-checker enforcement above `₹1,00,000`.
+
+| Role | Demo Account (Demo-Only) | Permissions |
+| --- | --- | --- |
+| `VIEWER` | `viewer@remit.local` / `Viewer123!` | Read-only access to all dashboards, queues, and audit logs |
+| `ANALYST` | `analyst@remit.local` / `Analyst123!` | Run matching, draft/snooze follow-ups, submit edits, approve up to ₹1,00,000 |
+| `APPROVER` | `approver@remit.local` / `Approver123!` | Approve any amount, resolve variances, retry ERP outbox (maker-checker enforced) |
+| `APPROVER` | `approver2@remit.local` / `Approver123!` | Second approver for maker-checker verification |
+| `ADMIN` | `admin@remit.local` / `Admin123!` | User management, CSV/FX imports, ERP inbound sync, model activation, demo reset |
+
+See [docs/security.md](docs/security.md) for the threat model and token rotation details.
+
+## Multi-Currency
+
+- Invoices, bank credits, and allocations store ISO 4217 `currency` and integer minor units (`INR` 2, `JPY` 0, `KWD` 3).
+- Cross-currency matching converts via `ManualRateProvider` using `Decimal` banker's rounding (`ROUND_HALF_EVEN`) and widens tolerance by `FX_SPREAD_PCT`.
+- Missing or stale FX rates route transactions to `UNCLEAR` / `unapplied`.
+
+## Integrations (Bank Feeds & ERP)
+
+| Integration | Status | Notes |
+| --- | --- | --- |
+| `mock_bank` Webhook | Working (Local/Test) | HMAC-SHA256 signed webhook + `scripts/simulate_bank_feed.py` |
+| `aa_mock` Account Aggregator | Assumed Schema Adapter | Documented in [docs/integrations.md](docs/integrations.md); not certified against live AA |
+| `LocalFileErpConnector` | Working (Local/Test) | Reads inbox JSON/CSV, writes receipt JSON + Tally XML to outbox |
+| `TallyXmlExporter` | Generated Format | Public Tally Receipt XML format; not validated against a live Tally instance |
+| `ZohoBooksConnector` / `NetSuiteConnector` | Interface Skeletons | Documented OAuth scopes/mappings only; raise `NotImplementedError` |
+
+## Calibrated ML Ranker
+
+- Runs in **SHADOW** mode by default: computes `learned_confidence` alongside `rule_confidence` without altering deterministic routing.
+- Optional **ASSIST** mode bounds adjustments to `±0.10` and never crosses `HIGH` (`0.90`) alone.
+- **Evaluation Caveat**: The bundled demo model is trained on **SYNTHETIC** decision history (`scripts/generate_synthetic_decisions.py`); see [docs/ranker-evaluation.md](docs/ranker-evaluation.md).
+
 ## Demo Walkthrough
 
-1. Open `http://localhost:5173` (defaults to the **Matching** screen).
-2. Click **Match All** to evaluate all 12 seeded bank credits.
-3. Select **ABC TRDRS (₹1,45,000)** (`UTR-1001`). Observe `INV-1041 + INV-1047 + INV-1052` (`₹1,50,000`), the **SHORT PAYMENT of ₹5,000 (3.33%)** banner, and `REVIEW` confidence.
-4. Click **Approve Match** and verify the invoices update and an `APPROVE_ALLOCATION` event appears in **Audit**.
-5. Switch to **Overdue**, generate a draft for an overdue invoice, and verify **Dashboard** metrics update.
+1. Start backend (`uvicorn app.main:app --reload --port 8000`) and frontend (`npm run dev -- --port 5173`).
+2. Sign in as `analyst@remit.local` (`Analyst123!`).
+3. Send a simulated signed bank webhook: `cd backend && .venv/bin/python scripts/simulate_bank_feed.py`.
+4. In **Matching**, select **ABC TRDRS (₹1,45,000)** (`UTR-1001`). Observe `INV-1041 + INV-1047 + INV-1052`, the **SHORT PAYMENT of ₹5,000 (3.33%)** banner, and the Rule vs Learned score in shadow mode.
+5. Uncheck one invoice, acknowledge the variance, and click **Submit Edit** (above the ₹1,00,000 analyst limit).
+6. Sign out, sign in as `approver2@remit.local` (`Approver123!`), and click **Approve Match**.
+7. Open **Integrations** to inspect the acknowledged ERP outbox item and view the generated **Tally XML** receipt voucher.
 
 ## API Overview
 
@@ -168,13 +206,13 @@ Interactive OpenAPI docs: `http://localhost:8000/docs` (all endpoints under `/ap
 ## Testing and Coverage
 
 ```bash
-make test   # runs pytest --cov=app/services --cov-report=term-missing
+make test   # runs pytest --cov=app/services --cov=app/ml --cov-report=term-missing
 make lint   # runs ruff, black --check, and eslint
 ```
 
 ```text
-22 passed in 4.91s
-app/services/ total coverage: 88% (706 stmts, 85 miss)
+47 passed in 122.64s
+app/services/ + app/ml/ total coverage: 88% (1735 stmts, 203 miss)
 ```
 
 ## Project Structure
@@ -230,6 +268,6 @@ app/services/ total coverage: 88% (706 stmts, 85 miss)
 
 ## Limitations and Roadmap
 
-- **Current limitations**: No multi-currency FX conversion (INR/paise only), no authentication/RBAC, and manual CSV upload instead of live bank feeds.
-- **Next**: Bank API / account-aggregator webhooks, ERP two-way sync (Tally/Zoho Books/NetSuite), and a calibrated ranker trained on historical human override decisions.
+- **Current limitations**: No live bank or ERP credentials tested (local/mock adapters only), Tally XML is not validated against a live Tally instance, the ML ranker is trained on limited or synthetic data, the webhook queue is single-node in-process, and there is no SSO/MFA.
+- **Next**: Live bank/ERP connector certification, enterprise SSO/MFA, a durable message broker for webhook workers, field-level encryption for sensitive identifiers, and per-tenant isolation.
 
