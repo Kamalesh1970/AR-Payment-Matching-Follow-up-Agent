@@ -15,6 +15,7 @@ def classify_variance(
     payment_paise: int,
     matched_total_paise: int,
     settings: Settings,
+    is_cross_currency: bool = False,
 ) -> VarianceAnalysis:
     variance_paise = payment_paise - matched_total_paise
     pct = (abs(variance_paise) / matched_total_paise * 100.0) if matched_total_paise > 0 else 0.0
@@ -29,6 +30,14 @@ def classify_variance(
 
     abs_var = abs(variance_paise)
     v_type = "SHORT" if variance_paise < 0 else "EXCESS"
+
+    if is_cross_currency and abs_var <= settings.fx_rounding_max_minor:
+        return VarianceAnalysis(
+            variance_paise=variance_paise,
+            variance_type=v_type,
+            reason="FX rounding",
+            pct_of_matched=round(pct, 2),
+        )
 
     if abs_var <= settings.rounding_max_paise:
         return VarianceAnalysis(

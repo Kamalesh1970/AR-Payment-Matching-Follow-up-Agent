@@ -17,6 +17,7 @@ router = APIRouter(tags=["transactions"])
 @router.get("/transactions", response_model=dict)
 def list_transactions(
     status: str | None = Query(default=None, description="Filter by transaction status"),
+    currency: str | None = Query(default=None, description="Filter by ISO 4217 currency"),
     q: str | None = Query(default=None, description="Search payer name, note, or external_ref"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
@@ -26,6 +27,8 @@ def list_transactions(
     query = db.query(BankTxn)
     if status:
         query = query.filter(BankTxn.status == status)
+    if currency:
+        query = query.filter(BankTxn.currency == currency.strip().upper())
     if q:
         like = f"%{q.strip()}%"
         query = query.filter(

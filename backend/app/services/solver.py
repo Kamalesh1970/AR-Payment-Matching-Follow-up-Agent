@@ -13,10 +13,11 @@ class SolverSubset:
     is_partial_fallback: bool = False
 
 
-def _tolerance_paise(payment_paise: int, settings: Settings) -> int:
+def _tolerance_paise(payment_paise: int, settings: Settings, extra_spread_pct: float = 0.0) -> int:
+    pct = settings.match_tolerance_pct + extra_spread_pct
     return max(
         settings.match_tolerance_abs_paise,
-        int(abs(payment_paise) * settings.match_tolerance_pct),
+        int(abs(payment_paise) * pct),
     )
 
 
@@ -25,12 +26,15 @@ def _solve_combinations(
     payment_paise: int,
     tolerance: int,
     max_combo: int,
+    amount_map: dict[int, int] | None = None,
 ) -> list[SolverSubset]:
     results: list[SolverSubset] = []
     upper = min(max_combo, len(candidates))
     for r in range(1, upper + 1):
         for combo in itertools.combinations(candidates, r):
-            total = sum(inv.outstanding_paise for inv in combo)
+            total = sum(
+                amount_map[inv.id] if amount_map else inv.outstanding_paise for inv in combo
+            )
             if abs(payment_paise - total) <= tolerance:
                 results.append(
                     SolverSubset(invoices=list(combo), matched_total_paise=total, cap_hit=False)
@@ -43,18 +47,22 @@ def _solve_dp(
     payment_paise: int,
     tolerance: int,
     settings: Settings,
+    amount_map: dict[int, int] | None = None,
 ) -> list[SolverSubset]:
     bucket = max(1, settings.dp_bucket_paise)
     target_b = payment_paise // bucket
     tol_b = (tolerance // bucket) + 1
     max_b = target_b + tol_b
 
-    # Map bucket_sum -> list of index tuples (capped per bucket to stay fast)
     dp: dict[int, list[tuple[int, ...]]] = {0: [()]}
-    positive_cands = [(idx, inv) for idx, inv in enumerate(candidates) if inv.outstanding_paise > 0]
+    positive_cands = [
+        (idx, inv, amount_map[inv.id] if amount_map else inv.outstanding_paise)
+        for idx, inv in enumerate(candidates)
+        if (amount_map[inv.id] if amount_map else inv.outstanding_paise) > 0
+    ]
 
-    for idx, inv in positive_cands:
-        amt_b = inv.outstanding_paise // bucket
+    for idx, _inv, amt_val in positive_cands:
+        amt_b = amt_val // bucket
         if amt_b > max_b:
             continue
         updates: dict[int, list[tuple[int, ...]]] = {}
@@ -84,7 +92,7 @@ def _solve_dp(
                 continue
             seen_sets.add(combo_idx)
             invs = [candidates[i] for i in combo_idx]
-            total = sum(inv.outstanding_paise for inv in invs)
+            total = sum(amount_map[inv.id] if amount_map else inv.outstanding_paise for inv in invs)
             if abs(payment_paise - total) <= tolerance:
                 results.append(SolverSubset(invoices=invs, matched_total_paise=total, cap_hit=True))
     return results
@@ -95,30 +103,42 @@ def find_candidate_subsets(
     payment_paise: int,
     settings: Settings,
     candidate_cap_hit: bool = False,
+    amount_map: dict[int, int] | None = None,
+    extra_spread_pct: float = 0.0,
 ) -> list[SolverSubset]:
     if payment_paise <= 0 or not candidates:
         return []
 
-    tolerance = _tolerance_paise(payment_paise, settings)
+    tolerance = _tolerance_paise(payment_paise, settings, extra_spread_pct=extra_spread_pct)
     if len(candidates) <= 15:
-        subsets = _solve_combinations(candidates, payment_paise, tolerance, settings.max_combo_size)
+        subsets = _solve_combinations(
+            candidates, payment_paise, tolerance, settings.max_combo_size, amount_map=amount_map
+        )
         for s in subsets:
             s.cap_hit = candidate_cap_hit
     else:
-        subsets = _solve_dp(candidates, payment_paise, tolerance, settings)
+        subsets = _solve_dp(candidates, payment_paise, tolerance, settings, amount_map=amount_map)
 
-    # Partial payment fallback when payment is smaller than every single positive open invoice
     if not subsets:
-        positives = [inv for inv in candidates if inv.outstanding_paise > 0]
-        if positives and payment_paise < min(inv.outstanding_paise for inv in positives):
-            oldest = min(positives, key=lambda inv: (inv.due_date, inv.id))
-            subsets.append(
-                SolverSubset(
-                    invoices=[oldest],
-                    matched_total_paise=oldest.outstanding_paise,
-                    cap_hit=candidate_cap_hit,
-                    is_partial_fallback=True,
-                )
+        positives = [
+            inv
+            for inv in candidates
+            if (amount_map[inv.id] if amount_map else inv.outstanding_paise) > 0
+        ]
+        if positives:
+            min_amt = min(
+                amount_map[inv.id] if amount_map else inv.outstanding_paise for inv in positives
             )
+            if payment_paise < min_amt:
+                oldest = min(positives, key=lambda inv: (inv.due_date, inv.id))
+                oldest_amt = amount_map[oldest.id] if amount_map else oldest.outstanding_paise
+                subsets.append(
+                    SolverSubset(
+                        invoices=[oldest],
+                        matched_total_paise=oldest_amt,
+                        cap_hit=candidate_cap_hit,
+                        is_partial_fallback=True,
+                    )
+                )
 
     return subsets

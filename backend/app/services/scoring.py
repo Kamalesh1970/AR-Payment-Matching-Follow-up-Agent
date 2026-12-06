@@ -68,6 +68,8 @@ def score_subsets(
     widened_to_all: bool,
     settings: Settings,
     today: date | None = None,
+    payment_currency: str = "INR",
+    fx_quote_detail: str | None = None,
 ) -> list[ScoredSuggestion]:
     ref_today = today or date.today()
     ref_set = {r.upper() for r in extracted_refs}
@@ -75,7 +77,10 @@ def score_subsets(
     scored: list[ScoredSuggestion] = []
 
     for sub in subsets:
-        variance = classify_variance(payment_paise, sub.matched_total_paise, settings)
+        is_cross = any(inv.currency != payment_currency for inv in sub.invoices)
+        variance = classify_variance(
+            payment_paise, sub.matched_total_paise, settings, is_cross_currency=is_cross
+        )
         inv_nos = {inv.invoice_no.upper() for inv in sub.invoices}
         matched_refs = sorted(inv_nos & ref_set)
 
@@ -154,6 +159,28 @@ def score_subsets(
                     value=0.0,
                     contribution=0.0,
                     detail="Candidate or combination cap reached; search bounded",
+                )
+            )
+        if is_cross and fx_quote_detail:
+            reasons.append(
+                ReasonSignal(
+                    signal="fx_conversion",
+                    value=1.0,
+                    contribution=0.0,
+                    detail=fx_quote_detail,
+                )
+            )
+        if (
+            customer_match.customer is not None
+            and payment_currency.upper() != customer_match.customer.usual_currency.upper()
+        ):
+            confidence = round(max(0.0, confidence - settings.currency_mismatch_penalty), 4)
+            reasons.append(
+                ReasonSignal(
+                    signal="currency_mismatch",
+                    value=0.0,
+                    contribution=-settings.currency_mismatch_penalty,
+                    detail=f"Payment in {payment_currency}, customer usual currency is {customer_match.customer.usual_currency}",
                 )
             )
 

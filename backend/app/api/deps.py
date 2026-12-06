@@ -51,4 +51,3 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
 
 def actor_label(user: User) -> str:
     return f"user:{user.id}:{user.email}"
-

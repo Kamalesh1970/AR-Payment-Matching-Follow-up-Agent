@@ -34,6 +34,7 @@ class InvoiceOut(BaseModel):
     amount_paise: int
     paid_paise: int
     outstanding_paise: int
+    currency: str = "INR"
     issue_date: date
     due_date: date
     status: str
@@ -48,6 +49,10 @@ class SuggestionOut(BaseModel):
     invoice_ids: list[int]
     invoices: list[InvoiceOut]
     matched_total_paise: int
+    payment_currency: str = "INR"
+    fx_rate_used: str | None = None
+    fx_rate_date: str | None = None
+    fx_source: str | None = None
     variance_paise: int
     variance_type: str
     variance_reason: str
@@ -62,6 +67,7 @@ class BankTxnOut(BaseModel):
     id: int
     external_ref: str | None = None
     amount_paise: int
+    currency: str = "INR"
     payer_name: str
     payer_account: str | None = None
     note: str

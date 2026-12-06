@@ -1,6 +1,7 @@
 import hashlib
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,7 @@ from app.models import (
     BankTxn,
     Customer,
     FollowupDraft,
+    FxRate,
     Invoice,
     RefreshToken,
     Suggestion,
@@ -34,16 +36,53 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
     db.query(BankTxn).delete()
     db.query(Invoice).delete()
     db.query(Customer).delete()
+    db.query(FxRate).delete()
     db.query(RefreshToken).delete()
     db.query(User).delete()
     db.query(AuditEvent).delete()
     db.flush()
 
+    fx_rates = [
+        FxRate(
+            base_currency="USD",
+            quote_currency="INR",
+            rate=Decimal("84.50"),
+            as_of_date=ref_date,
+            source="manual",
+        ),
+        FxRate(
+            base_currency="EUR",
+            quote_currency="INR",
+            rate=Decimal("91.20"),
+            as_of_date=ref_date,
+            source="manual",
+        ),
+        FxRate(
+            base_currency="JPY",
+            quote_currency="INR",
+            rate=Decimal("0.56"),
+            as_of_date=ref_date,
+            source="manual",
+        ),
+    ]
+    db.add_all(fx_rates)
+    db.flush()
+
     demo_users = [
         User(email="viewer@remit.local", password_hash=hash_password("Viewer123!"), role="VIEWER"),
-        User(email="analyst@remit.local", password_hash=hash_password("Analyst123!"), role="ANALYST"),
-        User(email="approver@remit.local", password_hash=hash_password("Approver123!"), role="APPROVER"),
-        User(email="approver2@remit.local", password_hash=hash_password("Approver123!"), role="APPROVER"),
+        User(
+            email="analyst@remit.local", password_hash=hash_password("Analyst123!"), role="ANALYST"
+        ),
+        User(
+            email="approver@remit.local",
+            password_hash=hash_password("Approver123!"),
+            role="APPROVER",
+        ),
+        User(
+            email="approver2@remit.local",
+            password_hash=hash_password("Approver123!"),
+            role="APPROVER",
+        ),
         User(email="admin@remit.local", password_hash=hash_password("Admin123!"), role="ADMIN"),
     ]
     db.add_all(demo_users)

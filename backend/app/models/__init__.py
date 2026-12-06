@@ -3,6 +3,7 @@ from app.models.audit_event import AuditEvent
 from app.models.bank_txn import BankTxn
 from app.models.customer import Customer
 from app.models.followup import FollowupDraft
+from app.models.fx_rate import FxRate
 from app.models.invoice import Invoice
 from app.models.suggestion import Suggestion
 from app.models.user import RefreshToken, User
@@ -13,6 +14,7 @@ __all__ = [
     "BankTxn",
     "Customer",
     "FollowupDraft",
+    "FxRate",
     "Invoice",
     "RefreshToken",
     "Suggestion",

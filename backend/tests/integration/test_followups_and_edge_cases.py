@@ -3,9 +3,7 @@ from datetime import date, timedelta
 from app.models import Invoice
 
 
-def test_followup_stages_disputed_missing_email_and_snooze(
-    client_and_db, admin_headers
-) -> None:
+def test_followup_stages_disputed_missing_email_and_snooze(client_and_db, admin_headers) -> None:
     client, TestingSession = client_and_db
 
     overdue_groups = client.get("/api/v1/followups/overdue", headers=admin_headers).json()
@@ -37,15 +35,11 @@ def test_followup_stages_disputed_missing_email_and_snooze(
         == "gentle"
     )
     assert (
-        client.post(f"/api/v1/followups/{firm_inv.id}/draft", headers=admin_headers).json()[
-            "stage"
-        ]
+        client.post(f"/api/v1/followups/{firm_inv.id}/draft", headers=admin_headers).json()["stage"]
         == "firm"
     )
     assert (
-        client.post(f"/api/v1/followups/{esc_inv.id}/draft", headers=admin_headers).json()[
-            "stage"
-        ]
+        client.post(f"/api/v1/followups/{esc_inv.id}/draft", headers=admin_headers).json()["stage"]
         == "escalate"
     )
 

@@ -139,9 +139,7 @@ def authenticate_user(db: Session, email: str, password: str, settings: Settings
     return user
 
 
-def rotate_refresh_token(
-    db: Session, raw_token: str, settings: Settings
-) -> tuple[User, str, str]:
+def rotate_refresh_token(db: Session, raw_token: str, settings: Settings) -> tuple[User, str, str]:
     token_hash = _hash_token(raw_token)
     rt = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
     if rt is None:
@@ -187,4 +185,3 @@ def revoke_refresh_token(db: Session, raw_token: str) -> None:
     if rt is not None and rt.revoked_at is None:
         rt.revoked_at = _now_utc()
         db.commit()
-

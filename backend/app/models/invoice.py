@@ -16,6 +16,7 @@ class Invoice(Base):
     )
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     paid_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     issue_date: Mapped[date] = mapped_column(Date, nullable=False)
     due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", index=True)

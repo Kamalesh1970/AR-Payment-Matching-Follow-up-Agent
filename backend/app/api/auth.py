@@ -34,7 +34,9 @@ class UserOut(BaseModel):
 
 
 def _user_out(user: User) -> dict:
-    return UserOut(id=user.id, email=user.email, role=user.role, is_active=user.is_active).model_dump()
+    return UserOut(
+        id=user.id, email=user.email, role=user.role, is_active=user.is_active
+    ).model_dump()
 
 
 @router.post("/login", response_model=dict)
@@ -112,4 +114,3 @@ def logout(
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)) -> UserOut:
     return UserOut(id=user.id, email=user.email, role=user.role, is_active=user.is_active)
-

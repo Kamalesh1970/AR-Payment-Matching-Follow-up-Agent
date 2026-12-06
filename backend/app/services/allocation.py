@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
@@ -7,6 +8,7 @@ from app.config import Settings
 from app.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
 from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion, User
 from app.services.audit import record_audit
+from app.services.currency import convert_minor_amount
 from app.services.variance import classify_variance
 
 
@@ -156,10 +158,7 @@ def approve_suggestion(
         )
 
     if actor_user is not None:
-        if (
-            actor_user.role == "ANALYST"
-            and txn.amount_paise > settings.analyst_approve_limit_paise
-        ):
+        if actor_user.role == "ANALYST" and txn.amount_paise > settings.analyst_approve_limit_paise:
             raise ForbiddenError(
                 "APPROVAL_LIMIT_EXCEEDED",
                 "Analysts cannot approve allocations above the configured limit; an Approver is required",
@@ -177,11 +176,7 @@ def approve_suggestion(
                 "MAKER_CHECKER_VIOLATION",
                 "Allocations edited above the maker-checker threshold must be approved by a different user",
             )
-        if (
-            needs_checker
-            and overridden
-            and sugg.edited_by_user_id is None
-        ):
+        if needs_checker and overridden and sugg.edited_by_user_id is None:
             raise ForbiddenError(
                 "MAKER_CHECKER_VIOLATION",
                 "Submit edited allocation first; a different approver must approve above the threshold",
@@ -194,14 +189,31 @@ def approve_suggestion(
         },
     }
 
-    # Allocate payment oldest-first
+    # Allocate payment oldest-first (converting cross-currency when fx_rate_used is set)
     remaining = txn.amount_paise
     allocated_summary: list[dict] = []
+    fx_rate_dec = Decimal(sugg.fx_rate_used) if sugg.fx_rate_used else None
     for inv in invoices:
         outstanding = inv.outstanding_paise
-        alloc_amt = min(remaining, outstanding) if remaining > 0 else 0
-        if alloc_amt > 0:
+        if inv.currency.upper() == txn.currency.upper() or fx_rate_dec is None:
+            alloc_amt = min(remaining, outstanding) if remaining > 0 else 0
             remaining -= alloc_amt
+        else:
+            outstanding_in_pay = convert_minor_amount(
+                outstanding, inv.currency, txn.currency, fx_rate_dec
+            )
+            pay_used = min(remaining, outstanding_in_pay) if remaining > 0 else 0
+            remaining -= pay_used
+            alloc_amt = (
+                outstanding
+                if pay_used >= outstanding_in_pay
+                else convert_minor_amount(
+                    pay_used, txn.currency, inv.currency, Decimal("1") / fx_rate_dec
+                )
+            )
+            alloc_amt = min(alloc_amt, outstanding)
+
+        if alloc_amt > 0:
             inv.paid_paise += alloc_amt
         inv.status = (
             "paid"
@@ -216,10 +228,19 @@ def approve_suggestion(
                 invoice_id=inv.id,
                 suggestion_id=sugg.id,
                 allocated_paise=alloc_amt,
+                currency=inv.currency,
+                fx_rate_used=sugg.fx_rate_used,
+                fx_rate_date=sugg.fx_rate_date,
+                fx_source=sugg.fx_source,
             )
         )
         allocated_summary.append(
-            {"invoice_id": inv.id, "invoice_no": inv.invoice_no, "allocated_paise": alloc_amt}
+            {
+                "invoice_id": inv.id,
+                "invoice_no": inv.invoice_no,
+                "allocated_paise": alloc_amt,
+                "currency": inv.currency,
+            }
         )
 
     # Excess payment stored as customer credit

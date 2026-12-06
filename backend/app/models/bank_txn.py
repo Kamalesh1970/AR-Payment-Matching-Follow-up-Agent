@@ -13,6 +13,7 @@ class BankTxn(Base):
     external_ref: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
     dedupe_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     payer_name: Mapped[str] = mapped_column(String(200), nullable=False)
     payer_account: Mapped[str | None] = mapped_column(String(64), nullable=True)
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")

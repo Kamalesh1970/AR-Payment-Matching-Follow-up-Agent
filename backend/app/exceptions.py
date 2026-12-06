@@ -52,9 +52,7 @@ class UnauthorizedError(DomainError):
 
 
 class ForbiddenError(DomainError):
-    def __init__(
-        self, code: str = "FORBIDDEN", message: str = "Insufficient permissions"
-    ) -> None:
+    def __init__(self, code: str = "FORBIDDEN", message: str = "Insufficient permissions") -> None:
         super().__init__(code=code, message=message, status_code=403)
 
 

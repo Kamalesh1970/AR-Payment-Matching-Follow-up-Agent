@@ -97,9 +97,7 @@ def test_edited_allocation_requires_variance_ack(client_and_db, admin_headers) -
     assert resp_ack.json()["status"] == "pending"
 
 
-def test_excess_payment_adds_customer_credit_and_learns_alias(
-    client_and_db, admin_headers
-) -> None:
+def test_excess_payment_adds_customer_credit_and_learns_alias(client_and_db, admin_headers) -> None:
     client, TestingSession = client_and_db
     client.post("/api/v1/match-all", headers=admin_headers)
     txns = client.get("/api/v1/transactions?q=UTR-1007", headers=admin_headers).json()["items"]

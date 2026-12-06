@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     analyst_approve_limit_paise: int = 10_000_000  # ₹1,00,000
     maker_checker_threshold_paise: int = 10_000_000  # ₹1,00,000
 
+    # Multi-currency & FX
+    reporting_currency: str = "INR"
+    fx_staleness_days: int = 7
+    fx_spread_pct: float = 0.02
+    fx_rounding_max_minor: int = 500
+    currency_mismatch_penalty: float = 0.10
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

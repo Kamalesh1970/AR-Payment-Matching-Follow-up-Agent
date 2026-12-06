@@ -5,8 +5,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
+from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import AuditEvent, BankTxn, Invoice, Suggestion, User
+from app.services.currency import convert_minor_amount
+from app.services.fx import ManualRateProvider
 
 router = APIRouter(tags=["audit"])
 
@@ -48,25 +51,46 @@ def get_audit_log(
 
 @router.get("/metrics", response_model=dict)
 def get_metrics(
+    reporting_currency: str | None = Query(default=None),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
     _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
 ) -> dict:
     today = date.today()
+    rep_cur = (reporting_currency or settings.reporting_currency).strip().upper()
+    rate_provider = ManualRateProvider(db, settings)
+    includes_converted = False
+
+    def _to_reporting(amt: int, cur: str) -> int:
+        nonlocal includes_converted
+        if cur.upper() == rep_cur:
+            return amt
+        quote = rate_provider.get_rate(cur, rep_cur, today)
+        if quote is None:
+            return amt
+        includes_converted = True
+        return convert_minor_amount(amt, cur, rep_cur, quote.rate)
+
     open_invs = db.query(Invoice).filter(Invoice.status.in_(["open", "partial"])).all()
-    open_receivables_paise = sum(i.outstanding_paise for i in open_invs)
-    overdue_paise = sum(i.outstanding_paise for i in open_invs if (today - i.due_date).days > 0)
+    open_receivables_paise = sum(_to_reporting(i.outstanding_paise, i.currency) for i in open_invs)
+    overdue_paise = sum(
+        _to_reporting(i.outstanding_paise, i.currency)
+        for i in open_invs
+        if (today - i.due_date).days > 0
+    )
 
     buckets = {"0-7": 0, "8-21": 0, "22+": 0}
     for inv in open_invs:
         days = (today - inv.due_date).days
         if days <= 0:
             continue
+        val = _to_reporting(inv.outstanding_paise, inv.currency)
         if days <= 7:
-            buckets["0-7"] += inv.outstanding_paise
+            buckets["0-7"] += val
         elif days <= 21:
-            buckets["8-21"] += inv.outstanding_paise
+            buckets["8-21"] += val
         else:
-            buckets["22+"] += inv.outstanding_paise
+            buckets["22+"] += val
 
     txns = db.query(BankTxn).all()
     total_txns = len(txns)
@@ -98,6 +122,8 @@ def get_metrics(
             routing_dist[best.routing] += 1
 
     return {
+        "reporting_currency": rep_cur,
+        "includes_converted_amounts": includes_converted,
         "open_receivables_paise": open_receivables_paise,
         "overdue_paise": overdue_paise,
         "unmatched_count": sum(1 for t in txns if t.status in ("unmatched", "unapplied")),

@@ -9,7 +9,8 @@ from app.exceptions import ValidationDomainError
 from app.models import BankTxn, Customer, Invoice
 from app.seed.data import compute_dedupe_hash
 from app.services.audit import record_audit
-from app.services.normalizer import normalize_text, parse_inr_to_paise
+from app.services.currency import parse_amount_to_minor
+from app.services.normalizer import normalize_text
 
 
 def _decode_csv(raw_bytes: bytes, max_rows: int) -> list[dict[str, str]]:
@@ -55,8 +56,9 @@ def import_invoices_csv(
         if inv_no in existing_invs:
             skipped += 1
             continue
+        currency = (row.get("currency") or "INR").strip().upper()
         try:
-            amount_paise = parse_inr_to_paise(row.get("amount", ""))
+            amount_paise = parse_amount_to_minor(row.get("amount", ""), currency)
             issue_d = date.fromisoformat(row.get("issue_date", ""))
             due_d = date.fromisoformat(row.get("due_date", ""))
         except (ValidationDomainError, ValueError) as exc:
@@ -80,6 +82,7 @@ def import_invoices_csv(
                 customer_id=cust.id,
                 amount_paise=amount_paise,
                 paid_paise=amount_paise if status == "paid" else 0,
+                currency=currency,
                 issue_date=issue_d,
                 due_date=due_d,
                 status=status,
@@ -127,8 +130,9 @@ def import_bank_statement_csv(
         if not payer:
             errors.append({"row": idx, "error": "payer_name is required"})
             continue
+        currency = (row.get("currency") or "INR").strip().upper()
         try:
-            amount_paise = parse_inr_to_paise(row.get("amount", ""))
+            amount_paise = parse_amount_to_minor(row.get("amount", ""), currency)
             txn_date = date.fromisoformat(row.get("txn_date", ""))
         except (ValidationDomainError, ValueError) as exc:
             errors.append({"row": idx, "error": str(exc)})
@@ -145,6 +149,7 @@ def import_bank_statement_csv(
                 external_ref=ext_ref,
                 dedupe_hash=d_hash,
                 amount_paise=amount_paise,
+                currency=currency,
                 payer_name=payer,
                 payer_account=acct,
                 note=note,

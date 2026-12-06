@@ -68,9 +68,7 @@ def test_login_lockout_after_repeated_failures(client_and_db) -> None:
     assert r_locked.json()["code"] == "ACCOUNT_LOCKED"
 
 
-def test_role_change_and_deactivation_take_effect_immediately(
-    client_and_db, admin_headers
-) -> None:
+def test_role_change_and_deactivation_take_effect_immediately(client_and_db, admin_headers) -> None:
     client, TestingSession = client_and_db
     viewer_hdrs = login_headers(client, "viewer@remit.local", "Viewer123!")
 
@@ -129,4 +127,3 @@ def test_analyst_limit_and_maker_checker_enforcement(client_and_db) -> None:
     # Audit event records real user id
     audit = client.get("/api/v1/audit?entity=suggestion", headers=approver2_hdrs).json()["items"]
     assert any("approver2@remit.local" in ev["actor"] for ev in audit)
-
