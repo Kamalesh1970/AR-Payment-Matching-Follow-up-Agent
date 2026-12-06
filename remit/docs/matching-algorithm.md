@@ -22,3 +22,4 @@
 - **Candidates**: `INV-1041` (₹60,000, 25d overdue), `INV-1047` (₹50,000, 12d overdue), `INV-1052` (₹40,000, 4d overdue)
 - **Subset Total**: `₹1,50,000` (`variance = -₹5,000`, `3.33%` SHORT -> `"Unexplained short payment"`)
 - **Score**: `0.35*0 + 0.35*0.9667 + 0.15*1.0 + 0.15*0.81 = 0.61` -> **`REVIEW`**
+

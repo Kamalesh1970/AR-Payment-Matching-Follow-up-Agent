@@ -182,3 +182,4 @@ remit/
 
 - **Current limitations**: No multi-currency FX conversion (INR/paise only), no authentication/RBAC, and manual CSV upload instead of live bank feeds.
 - **Next**: Bank API / account-aggregator webhooks, ERP two-way sync (Tally/Zoho Books/NetSuite), and a calibrated ranker trained on historical human override decisions.
+

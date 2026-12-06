@@ -25,3 +25,4 @@
 | Security | Oversized notes | Truncated to `max_note_length` (1000) | `test_oversized_note_truncated` |
 | Security | CSV formula injection | Leading `=`, `+`, `-`, `@` escaped on export helper | `test_csv_formula_injection_sanitized` |
 | Security | PII before LLM call | Emails, phones, and account numbers redacted | `test_mask_pii_redacts_email_phone_account` |
+

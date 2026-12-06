@@ -15,3 +15,4 @@
 ## ADR-004: SQLite Default with PostgreSQL via `DATABASE_URL`
 - **Decision**: Default to SQLite for zero-config local/demo runs while using SQLAlchemy 2.x + Alembic so PostgreSQL works via `DATABASE_URL`.
 - **Why**: Keeps local onboarding to one command while supporting production concurrency in Docker/Postgres.
+

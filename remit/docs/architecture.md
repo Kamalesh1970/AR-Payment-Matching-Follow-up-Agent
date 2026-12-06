@@ -39,3 +39,4 @@ sequenceDiagram
     API->>DB: Learn payer alias + invalidate overlapping suggestions + write AuditEvent
     API-->>Staff: 200 OK (idempotent on retry)
 ```
+
