@@ -1,0 +1,4 @@
+external_ref,amount,payer_name,note,txn_date,payer_account
+UTR-9001,"25,000.00",ABC TRDRS,INV-9001,2026-12-02,HDFC-8841
+UTR-9002,₹48000,Sunrise Retail,payment for inv 9002,2026-12-03,ICICI-3310
+

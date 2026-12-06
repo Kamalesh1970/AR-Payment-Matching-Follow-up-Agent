@@ -1,0 +1,4 @@
+invoice_no,customer_name,amount,issue_date,due_date,status
+INV-9001,ABC Traders,25000.00,2026-11-01,2026-12-01,open
+INV-9002,Sunrise Retail,48000,2026-10-15,2026-11-15,open
+

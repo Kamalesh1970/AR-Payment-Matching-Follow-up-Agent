@@ -1,0 +1,51 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.db import SessionLocal, engine
+from app.exceptions import register_exception_handlers
+from app.models import Customer
+from app.seed.data import reset_and_seed
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Ensure tables exist when running without explicit alembic step in dev
+    from app.db import Base
+    import app.models  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        if db.query(Customer).count() == 0:
+            reset_and_seed(db)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="Remit AR Agent API",
+        version="1.0.0",
+        description="Deterministic Accounts Receivable payment matching and follow-up agent.",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_exception_handlers(app)
+
+    @app.get("/health", tags=["system"])
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
+
