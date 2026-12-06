@@ -11,8 +11,11 @@ from app.models import (
     Customer,
     FollowupDraft,
     Invoice,
+    RefreshToken,
     Suggestion,
+    User,
 )
+from app.services.auth import hash_password
 
 
 def compute_dedupe_hash(amount_paise: int, txn_date: date, payer_name: str, note: str) -> str:
@@ -31,7 +34,19 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
     db.query(BankTxn).delete()
     db.query(Invoice).delete()
     db.query(Customer).delete()
+    db.query(RefreshToken).delete()
+    db.query(User).delete()
     db.query(AuditEvent).delete()
+    db.flush()
+
+    demo_users = [
+        User(email="viewer@remit.local", password_hash=hash_password("Viewer123!"), role="VIEWER"),
+        User(email="analyst@remit.local", password_hash=hash_password("Analyst123!"), role="ANALYST"),
+        User(email="approver@remit.local", password_hash=hash_password("Approver123!"), role="APPROVER"),
+        User(email="approver2@remit.local", password_hash=hash_password("Approver123!"), role="APPROVER"),
+        User(email="admin@remit.local", password_hash=hash_password("Admin123!"), role="ADMIN"),
+    ]
+    db.add_all(demo_users)
     db.flush()
 
     customers = [

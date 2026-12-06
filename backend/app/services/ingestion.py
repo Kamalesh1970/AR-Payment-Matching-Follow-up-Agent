@@ -30,7 +30,9 @@ def _decode_csv(raw_bytes: bytes, max_rows: int) -> list[dict[str, str]]:
     return rows
 
 
-def import_invoices_csv(db: Session, raw_bytes: bytes, settings: Settings) -> dict:
+def import_invoices_csv(
+    db: Session, raw_bytes: bytes, settings: Settings, actor: str = "finance_user"
+) -> dict:
     rows = _decode_csv(raw_bytes, settings.max_csv_rows)
     required = {"invoice_no", "customer_name", "amount", "issue_date", "due_date"}
     if rows and not required.issubset(rows[0].keys()):
@@ -92,12 +94,15 @@ def import_invoices_csv(db: Session, raw_bytes: bytes, settings: Settings) -> di
         entity_type="invoice",
         entity_id="csv",
         after={"inserted": inserted, "skipped": skipped, "errors": len(errors)},
+        actor=actor,
     )
     db.commit()
     return {"inserted": inserted, "skipped": skipped, "errors": errors}
 
 
-def import_bank_statement_csv(db: Session, raw_bytes: bytes, settings: Settings) -> dict:
+def import_bank_statement_csv(
+    db: Session, raw_bytes: bytes, settings: Settings, actor: str = "finance_user"
+) -> dict:
     rows = _decode_csv(raw_bytes, settings.max_csv_rows)
     required = {"amount", "payer_name", "txn_date"}
     if rows and not required.issubset(rows[0].keys()):
@@ -158,6 +163,7 @@ def import_bank_statement_csv(db: Session, raw_bytes: bytes, settings: Settings)
         entity_type="bank_txn",
         entity_id="csv",
         after={"inserted": inserted, "duplicates": duplicates, "errors": len(errors)},
+        actor=actor,
     )
     db.commit()
     return {"inserted": inserted, "duplicates": duplicates, "errors": errors}

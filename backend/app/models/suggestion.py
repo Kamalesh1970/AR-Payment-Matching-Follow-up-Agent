@@ -24,6 +24,7 @@ class Suggestion(Base):
     reasons_json: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", index=True)
     was_overridden: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    edited_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )

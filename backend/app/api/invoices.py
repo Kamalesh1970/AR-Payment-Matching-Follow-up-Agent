@@ -4,10 +4,11 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_roles
 from app.api.serializers import serialize_invoice
 from app.db import get_db
 from app.exceptions import NotFoundError
-from app.models import Customer, Invoice
+from app.models import Customer, Invoice, User
 from app.schemas.common import InvoiceOut
 
 router = APIRouter(tags=["invoices"])
@@ -18,6 +19,7 @@ def list_invoices(
     status: str | None = Query(default=None),
     overdue: bool | None = Query(default=None),
     db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
 ) -> list[InvoiceOut]:
     query = db.query(Invoice, Customer.name).join(Customer, Invoice.customer_id == Customer.id)
     if status:
@@ -33,7 +35,11 @@ def list_invoices(
 
 
 @router.get("/customers/{customer_id}", response_model=dict)
-def get_customer(customer_id: int, db: Session = Depends(get_db)) -> dict:
+def get_customer(
+    customer_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
+) -> dict:
     cust = db.query(Customer).filter(Customer.id == customer_id).first()
     if cust is None:
         raise NotFoundError("Customer", customer_id)

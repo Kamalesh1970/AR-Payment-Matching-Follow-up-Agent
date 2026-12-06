@@ -106,22 +106,45 @@ docker compose up --build -d
 
 ### Local Development
 
+Using `Makefile` from the repository root:
+
+```bash
+make install
+make migrate
+make seed
+make dev-api   # terminal 1 -> http://localhost:8000
+make dev-web   # terminal 2 -> http://localhost:5173
+```
+
+Or manually:
+
 ```bash
 # Backend
-cd backend && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/alembic upgrade head && .venv/bin/python -m app.seed.runner
-.venv/bin/uvicorn app.main:app --reload --port 8000
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+alembic upgrade head
+python -m app.seed.runner
+uvicorn app.main:app --reload --port 8000
 
 # Frontend (new terminal)
-cd frontend && npm install && npm run dev -- --port 5173
+cd frontend
+npm install
+npm run dev -- --port 5173
 ```
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///./remit.db` | SQLAlchemy DB URL |
+| `DATABASE_URL` | `sqlite:///./remit.db` | SQLAlchemy DB URL (PostgreSQL supported) |
 | `ANTHROPIC_API_KEY` | `""` | Enables optional LLM note extractor |
 | `MATCH_TOLERANCE_PCT` | `0.05` | Subset-sum percentage tolerance |
+| `MATCH_TOLERANCE_ABS_PAISE` | `10000` | Minimum absolute tolerance (₹100) |
+| `MAX_CANDIDATES` | `30` | Maximum open invoices evaluated per credit |
+| `MAX_COMBO_SIZE` | `6` | Maximum invoices per subset combination |
 | `HIGH_CONFIDENCE_THRESHOLD` | `0.90` | Minimum score for `HIGH` routing |
+| `REVIEW_CONFIDENCE_THRESHOLD` | `0.60` | Minimum score for `REVIEW` routing |
+| `AMBIGUITY_GAP_THRESHOLD` | `0.05` | Gap below which top-2 ties route to `REVIEW` |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
 
 ## Demo Walkthrough
 
@@ -144,38 +167,65 @@ Interactive OpenAPI docs: `http://localhost:8000/docs` (all endpoints under `/ap
 
 ## Testing and Coverage
 
+```bash
+make test   # runs pytest --cov=app/services --cov-report=term-missing
+make lint   # runs ruff, black --check, and eslint
+```
+
 ```text
-22 passed in 6.38s
+22 passed in 4.91s
 app/services/ total coverage: 88% (706 stmts, 85 miss)
 ```
 
 ## Project Structure
 
 ```text
-remit/
-  README.md
-  Makefile
-  docker-compose.yml
-  .env.example
-  .gitignore
-  docs/
-    architecture.md
-    matching-algorithm.md
-    decisions.md
-    edge-cases.md
-  backend/
-    pyproject.toml
-    alembic.ini
-    migrations/
-    app/
-      main.py config.py db.py exceptions.py
-      models/ schemas/ api/ services/ seed/
-    tests/
-      unit/ integration/
-  frontend/
-    src/
-      api/ components/ features/ hooks/ lib/ types/
-    package.json vite.config.ts tailwind.config.ts
+.
+├── .env.example
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── .gitignore
+├── Makefile
+├── README.md
+├── docker-compose.yml
+├── docs/
+│   ├── architecture.md
+│   ├── decisions.md
+│   ├── edge-cases.md
+│   └── matching-algorithm.md
+├── backend/
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   ├── pyproject.toml
+│   ├── migrations/
+│   ├── app/
+│   │   ├── main.py, config.py, db.py, exceptions.py
+│   │   ├── api/        (admin, audit, followups, imports, invoices, serializers, suggestions, transactions)
+│   │   ├── models/     (allocation, audit_event, bank_txn, customer, followup, invoice, suggestion)
+│   │   ├── schemas/    (common)
+│   │   ├── seed/       (data, runner, sample CSVs)
+│   │   └── services/   (allocation, audit, candidates, extractor/, followup, ingestion, matching, normalizer, scoring, solver, variance)
+│   └── tests/
+│       ├── conftest.py
+│       ├── unit/
+│       └── integration/
+└── frontend/
+    ├── Dockerfile
+    ├── .eslintrc.cjs
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js
+    ├── tailwind.config.ts
+    ├── tsconfig.json
+    ├── vite.config.ts
+    └── src/
+        ├── api/
+        ├── components/
+        ├── features/   (audit, dashboard, import, matching, overdue)
+        ├── hooks/
+        ├── lib/
+        └── types/
 ```
 
 ## Limitations and Roadmap

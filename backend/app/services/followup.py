@@ -95,6 +95,7 @@ def generate_followup_draft(
     invoice_id: int,
     settings: Settings,
     today: date | None = None,
+    actor: str = "finance_user",
 ) -> dict:
     ref_today = today or date.today()
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
@@ -161,6 +162,7 @@ def generate_followup_draft(
         entity_type="invoice",
         entity_id=inv.id,
         after={"invoice_no": inv.invoice_no, "stage": stage, "has_email": cust_email is not None},
+        actor=actor,
     )
     db.commit()
 
@@ -180,7 +182,9 @@ def generate_followup_draft(
     }
 
 
-def snooze_invoice_followup(db: Session, invoice_id: int, promise_to_pay_date: date) -> dict:
+def snooze_invoice_followup(
+    db: Session, invoice_id: int, promise_to_pay_date: date, actor: str = "finance_user"
+) -> dict:
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if inv is None:
         raise NotFoundError("Invoice", invoice_id)
@@ -193,6 +197,7 @@ def snooze_invoice_followup(db: Session, invoice_id: int, promise_to_pay_date: d
         entity_id=inv.id,
         before={"promise_to_pay_date": before_ptp},
         after={"promise_to_pay_date": promise_to_pay_date.isoformat()},
+        actor=actor,
     )
     db.commit()
     return {

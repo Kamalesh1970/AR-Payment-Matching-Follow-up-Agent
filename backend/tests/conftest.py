@@ -49,3 +49,16 @@ def client_and_db():
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as client:
         yield client, TestingSession
+
+
+def login_headers(client: TestClient, email: str, password: str) -> dict[str, str]:
+    resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def admin_headers(client_and_db) -> dict[str, str]:
+    client, _ = client_and_db
+    return login_headers(client, "admin@remit.local", "Admin123!")

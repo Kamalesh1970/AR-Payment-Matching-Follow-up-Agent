@@ -2,11 +2,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.api.deps import actor_label, require_roles
 from app.api.serializers import build_invoice_out_map, serialize_suggestion, serialize_txn
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.exceptions import NotFoundError
-from app.models import BankTxn, Suggestion
+from app.models import BankTxn, Suggestion, User
 from app.schemas.common import BankTxnOut, SuggestionOut
 from app.services.matching import run_match_all, run_match_for_txn
 
@@ -20,6 +21,7 @@ def list_transactions(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
 ) -> dict:
     query = db.query(BankTxn)
     if status:
@@ -56,7 +58,11 @@ def list_transactions(
 
 
 @router.get("/transactions/{txn_id}", response_model=BankTxnOut)
-def get_transaction(txn_id: int, db: Session = Depends(get_db)) -> BankTxnOut:
+def get_transaction(
+    txn_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
+) -> BankTxnOut:
     txn = db.query(BankTxn).filter(BankTxn.id == txn_id).first()
     if txn is None:
         raise NotFoundError("BankTxn", txn_id)
@@ -75,8 +81,9 @@ def match_transaction_endpoint(
     txn_id: int,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User = Depends(require_roles("ANALYST", "APPROVER", "ADMIN")),
 ) -> list[SuggestionOut]:
-    suggs = run_match_for_txn(db, txn_id, settings)
+    suggs = run_match_for_txn(db, txn_id, settings, actor=actor_label(user))
     inv_map = build_invoice_out_map(db)
     return [serialize_suggestion(s, inv_map) for s in suggs]
 
@@ -85,5 +92,6 @@ def match_transaction_endpoint(
 def match_all_endpoint(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User = Depends(require_roles("ANALYST", "APPROVER", "ADMIN")),
 ) -> dict[str, int]:
-    return run_match_all(db, settings)
+    return run_match_all(db, settings, actor=actor_label(user))

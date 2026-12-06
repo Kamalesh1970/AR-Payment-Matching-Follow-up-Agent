@@ -44,6 +44,25 @@ class ValidationDomainError(DomainError):
         )
 
 
+class UnauthorizedError(DomainError):
+    def __init__(
+        self, code: str = "UNAUTHORIZED", message: str = "Authentication required"
+    ) -> None:
+        super().__init__(code=code, message=message, status_code=401)
+
+
+class ForbiddenError(DomainError):
+    def __init__(
+        self, code: str = "FORBIDDEN", message: str = "Insufficient permissions"
+    ) -> None:
+        super().__init__(code=code, message=message, status_code=403)
+
+
+class TooManyRequestsError(DomainError):
+    def __init__(self, message: str = "Too many failed login attempts") -> None:
+        super().__init__(code="ACCOUNT_LOCKED", message=message, status_code=429)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def _handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:

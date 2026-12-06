@@ -4,10 +4,74 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.exceptions import ConflictError, NotFoundError, ValidationDomainError
-from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion
+from app.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
+from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion, User
 from app.services.audit import record_audit
 from app.services.variance import classify_variance
+
+
+def submit_edited_allocation(
+    db: Session,
+    suggestion_id: int,
+    invoice_ids: list[int],
+    acknowledge_variance: bool,
+    user: User,
+    settings: Settings,
+) -> dict:
+    sugg = db.query(Suggestion).filter(Suggestion.id == suggestion_id).first()
+    if sugg is None:
+        raise NotFoundError("Suggestion", suggestion_id)
+    if sugg.status != "pending":
+        raise ConflictError("SUGGESTION_NOT_PENDING", "Only pending suggestions can be edited")
+
+    txn = db.query(BankTxn).filter(BankTxn.id == sugg.txn_id).first()
+    if txn is None:
+        raise NotFoundError("BankTxn", sugg.txn_id)
+    if not invoice_ids:
+        raise ValidationDomainError("At least one invoice must be selected")
+
+    invoices = (
+        db.query(Invoice)
+        .filter(Invoice.id.in_(invoice_ids))
+        .order_by(Invoice.due_date.asc(), Invoice.id.asc())
+        .all()
+    )
+    if len(invoices) != len(set(invoice_ids)):
+        raise NotFoundError("Invoice", invoice_ids)
+
+    matched_total = sum(inv.outstanding_paise for inv in invoices)
+    if matched_total != txn.amount_paise and not acknowledge_variance:
+        raise ValidationDomainError(
+            "Edited allocation total differs from payment amount; variance acknowledgement required",
+            details={"matched_total_paise": matched_total, "payment_paise": txn.amount_paise},
+        )
+
+    before_ids = json.loads(sugg.invoice_ids_json)
+    variance = classify_variance(txn.amount_paise, matched_total, settings)
+    sugg.invoice_ids_json = json.dumps([inv.id for inv in invoices])
+    sugg.matched_total_paise = matched_total
+    sugg.variance_paise = variance.variance_paise
+    sugg.variance_type = variance.variance_type
+    sugg.variance_reason = variance.reason
+    sugg.was_overridden = 1
+    sugg.edited_by_user_id = user.id
+
+    record_audit(
+        db,
+        action="EDIT_ALLOCATION",
+        entity_type="suggestion",
+        entity_id=sugg.id,
+        before={"invoice_ids": before_ids},
+        after={"invoice_ids": [inv.id for inv in invoices], "edited_by": user.id},
+        actor=f"user:{user.id}:{user.email}",
+    )
+    db.commit()
+    return {
+        "status": "pending",
+        "suggestion_id": sugg.id,
+        "edited_by_user_id": user.id,
+        "matched_total_paise": matched_total,
+    }
 
 
 def approve_suggestion(
@@ -17,6 +81,7 @@ def approve_suggestion(
     invoice_ids_override: list[int] | None = None,
     acknowledge_variance: bool = False,
     actor: str = "finance_user",
+    actor_user: User | None = None,
 ) -> dict:
     sugg = db.query(Suggestion).filter(Suggestion.id == suggestion_id).first()
     if sugg is None:
@@ -89,6 +154,38 @@ def approve_suggestion(
             "Edited allocation total differs from payment amount; variance acknowledgement required",
             details={"matched_total_paise": matched_total, "payment_paise": txn.amount_paise},
         )
+
+    if actor_user is not None:
+        if (
+            actor_user.role == "ANALYST"
+            and txn.amount_paise > settings.analyst_approve_limit_paise
+        ):
+            raise ForbiddenError(
+                "APPROVAL_LIMIT_EXCEEDED",
+                "Analysts cannot approve allocations above the configured limit; an Approver is required",
+            )
+        needs_checker = (
+            txn.amount_paise > settings.maker_checker_threshold_paise
+            or matched_total > settings.maker_checker_threshold_paise
+        )
+        if (
+            needs_checker
+            and sugg.edited_by_user_id is not None
+            and sugg.edited_by_user_id == actor_user.id
+        ):
+            raise ForbiddenError(
+                "MAKER_CHECKER_VIOLATION",
+                "Allocations edited above the maker-checker threshold must be approved by a different user",
+            )
+        if (
+            needs_checker
+            and overridden
+            and sugg.edited_by_user_id is None
+        ):
+            raise ForbiddenError(
+                "MAKER_CHECKER_VIOLATION",
+                "Submit edited allocation first; a different approver must approve above the threshold",
+            )
 
     before_state = {
         "txn_status": txn.status,

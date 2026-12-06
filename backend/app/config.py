@@ -44,6 +44,18 @@ class Settings(BaseSettings):
     max_note_length: int = 1000
     max_csv_rows: int = 5000
 
+    # Auth & RBAC
+    jwt_secret_key: str = "remit-dev-secret-change-in-production-001"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 7
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: str = "lax"
+    login_max_attempts: int = 5
+    login_lockout_minutes: int = 15
+    analyst_approve_limit_paise: int = 10_000_000  # ₹1,00,000
+    maker_checker_threshold_paise: int = 10_000_000  # ₹1,00,000
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

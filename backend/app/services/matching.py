@@ -13,7 +13,9 @@ from app.services.scoring import score_subsets
 from app.services.solver import find_candidate_subsets
 
 
-def run_match_for_txn(db: Session, txn_id: int, settings: Settings) -> list[Suggestion]:
+def run_match_for_txn(
+    db: Session, txn_id: int, settings: Settings, actor: str = "finance_user"
+) -> list[Suggestion]:
     txn = db.query(BankTxn).filter(BankTxn.id == txn_id).first()
     if txn is None:
         raise NotFoundError("BankTxn", txn_id)
@@ -36,6 +38,7 @@ def run_match_for_txn(db: Session, txn_id: int, settings: Settings) -> list[Sugg
             entity_type="bank_txn",
             entity_id=txn.id,
             after={"status": "unapplied", "reason": "Non-positive amount (refund/reversal)"},
+            actor=actor,
         )
         db.commit()
         return []
@@ -115,12 +118,15 @@ def run_match_for_txn(db: Session, txn_id: int, settings: Settings) -> list[Sugg
             "suggestions_count": len(created),
             "top_confidence": created[0].confidence if created else None,
         },
+        actor=actor,
     )
     db.commit()
     return created
 
 
-def run_match_all(db: Session, settings: Settings) -> dict[str, int]:
+def run_match_all(
+    db: Session, settings: Settings, actor: str = "finance_user"
+) -> dict[str, int]:
     txns = (
         db.query(BankTxn)
         .filter(BankTxn.status.in_(["unmatched", "suggested", "unapplied"]))
@@ -129,7 +135,7 @@ def run_match_all(db: Session, settings: Settings) -> dict[str, int]:
     )
     matched = 0
     for txn in txns:
-        suggs = run_match_for_txn(db, txn.id, settings)
+        suggs = run_match_for_txn(db, txn.id, settings, actor=actor)
         if suggs:
             matched += 1
     return {"processed": len(txns), "matched": matched}

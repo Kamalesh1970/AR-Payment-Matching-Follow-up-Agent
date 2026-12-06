@@ -5,6 +5,7 @@ from app.models.customer import Customer
 from app.models.followup import FollowupDraft
 from app.models.invoice import Invoice
 from app.models.suggestion import Suggestion
+from app.models.user import RefreshToken, User
 
 __all__ = [
     "Allocation",
@@ -13,5 +14,7 @@ __all__ = [
     "Customer",
     "FollowupDraft",
     "Invoice",
+    "RefreshToken",
     "Suggestion",
+    "User",
 ]

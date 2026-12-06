@@ -4,8 +4,9 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_roles
 from app.db import get_db
-from app.models import AuditEvent, BankTxn, Invoice, Suggestion
+from app.models import AuditEvent, BankTxn, Invoice, Suggestion, User
 
 router = APIRouter(tags=["audit"])
 
@@ -16,6 +17,7 @@ def get_audit_log(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
 ) -> dict:
     query = db.query(AuditEvent)
     if entity:
@@ -45,7 +47,10 @@ def get_audit_log(
 
 
 @router.get("/metrics", response_model=dict)
-def get_metrics(db: Session = Depends(get_db)) -> dict:
+def get_metrics(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("VIEWER", "ANALYST", "APPROVER", "ADMIN")),
+) -> dict:
     today = date.today()
     open_invs = db.query(Invoice).filter(Invoice.status.in_(["open", "partial"])).all()
     open_receivables_paise = sum(i.outstanding_paise for i in open_invs)
