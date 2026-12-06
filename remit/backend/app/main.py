@@ -14,8 +14,8 @@ from app.seed.data import reset_and_seed
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Ensure tables exist when running without explicit alembic step in dev
-    from app.db import Base
     import app.models  # noqa: F401
+    from app.db import Base
 
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:

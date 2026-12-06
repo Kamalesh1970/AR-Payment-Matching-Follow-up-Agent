@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from app.models import Customer, Invoice
+from app.models import Invoice
 from tests.integration.test_matching_and_allocation_flow import client_and_db  # noqa: F401
 
 

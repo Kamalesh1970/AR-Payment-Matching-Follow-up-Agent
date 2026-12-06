@@ -1,5 +1,4 @@
 from functools import lru_cache
-from typing import List
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,11 +30,11 @@ class Settings(BaseSettings):
     weight_date: float = 0.15
 
     # Variance classification
-    tds_rates_pct: List[float] = Field(default_factory=lambda: [1.0, 2.0, 10.0])
+    tds_rates_pct: list[float] = Field(default_factory=lambda: [1.0, 2.0, 10.0])
     tds_tolerance_pct: float = 0.003
     bank_charge_max_paise: int = 100_000
     rounding_max_paise: int = 1000
-    early_discount_rates_pct: List[float] = Field(default_factory=lambda: [5.0])
+    early_discount_rates_pct: list[float] = Field(default_factory=lambda: [5.0])
 
     # Follow-up stages (days overdue)
     gentle_max_days: int = 7
@@ -46,7 +45,7 @@ class Settings(BaseSettings):
     max_csv_rows: int = 5000
 
     @property
-    def cors_origin_list(self) -> List[str]:
+    def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
