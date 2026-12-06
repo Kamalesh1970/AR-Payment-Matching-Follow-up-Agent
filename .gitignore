@@ -13,7 +13,7 @@ htmlcov/
 *.sqlite
 *.sqlite3
 erp_data/
-models/
+/backend/models/
 
 # Node
 node_modules/
