@@ -2,7 +2,8 @@ from fastapi.testclient import TestClient
 
 from app.db import get_db
 from app.main import app, create_app
-from app.models import BankTxn, Customer, Invoice
+from app.models import BankTxn, Customer, Invoice, User
+from app.seed.data import seed_demo_if_empty
 
 
 def test_health_endpoint() -> None:
@@ -36,3 +37,12 @@ def test_seed_counts(db_session) -> None:
     assert db_session.query(Customer).count() == 5
     assert db_session.query(Invoice).count() == 25
     assert db_session.query(BankTxn).count() == 12
+
+
+def test_seed_demo_if_empty_is_idempotent(db_session) -> None:
+    # db_session fixture already seeded once; calling again must do nothing
+    assert seed_demo_if_empty(db_session) is None
+    assert db_session.query(Customer).count() == 5
+    assert db_session.query(Invoice).count() == 25
+    assert db_session.query(BankTxn).count() == 12
+    assert db_session.query(User).count() == 5

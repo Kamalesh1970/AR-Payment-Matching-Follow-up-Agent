@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -23,20 +24,27 @@ from app.api import (
 from app.config import Settings, get_settings, validate_production_settings
 from app.db import SessionLocal, engine, get_db
 from app.exceptions import register_exception_handlers
-from app.models import Customer
-from app.seed.data import reset_and_seed
+from app.seed.data import seed_demo_if_empty
+
+logger = logging.getLogger("remit.startup")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    # Ensure tables exist when running without explicit alembic step in dev
-    import app.models  # noqa: F401
-    from app.db import Base
+async def lifespan(app: FastAPI):
+    settings: Settings = getattr(app.state, "settings", None) or get_settings()
+    if settings.environment != "production":
+        import app.models  # noqa: F401
+        from app.db import Base
 
-    Base.metadata.create_all(bind=engine)
-    with SessionLocal() as db:
-        if db.query(Customer).count() == 0:
-            reset_and_seed(db)
+        Base.metadata.create_all(bind=engine)
+
+    if settings.seed_demo_data:
+        with SessionLocal() as db:
+            counts = seed_demo_if_empty(db)
+            if counts is not None:
+                logger.info("Seeded demo data on startup: %s", counts)
+            else:
+                logger.info("Skipped startup demo seed: database already populated")
     yield
 
 
@@ -49,6 +57,7 @@ def create_app(override_settings: Settings | None = None) -> FastAPI:
         description="Deterministic Accounts Receivable payment matching and follow-up agent.",
         lifespan=lifespan,
     )
+    app.state.settings = settings
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

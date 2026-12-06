@@ -403,3 +403,9 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
     )
     db.commit()
     return {"customers": len(customers), "invoices": len(invoices), "bank_txns": len(raw_txns)}
+
+
+def seed_demo_if_empty(db: Session) -> dict[str, int] | None:
+    if db.query(Customer).count() > 0:
+        return None
+    return reset_and_seed(db)
