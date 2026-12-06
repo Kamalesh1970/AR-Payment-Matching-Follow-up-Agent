@@ -14,4 +14,3 @@ def get_feed_provider(provider_id: str) -> BankFeedProvider:
     if prov is None:
         raise NotFoundError("BankFeedProvider", provider_id)
     return prov
-

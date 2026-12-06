@@ -257,4 +257,3 @@ def process_feed_event(db: Session, event_id: int, settings: Settings) -> FeedEv
             )
             db.commit()
         return ev  # type: ignore[return-value]
-

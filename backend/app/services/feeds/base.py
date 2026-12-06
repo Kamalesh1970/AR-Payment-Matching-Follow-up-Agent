@@ -26,4 +26,3 @@ class BankFeedProvider(Protocol):
     provider_id: str
 
     def parse(self, payload: dict[str, Any]) -> FeedParseResult: ...
-

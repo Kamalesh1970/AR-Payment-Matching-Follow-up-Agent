@@ -9,6 +9,8 @@ from app.exceptions import ConflictError, ForbiddenError, NotFoundError, Validat
 from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion, User
 from app.services.audit import record_audit
 from app.services.currency import convert_minor_amount
+from app.services.erp import get_erp_connector
+from app.services.erp_sync import enqueue_outbox_for_allocation, push_outbox_item
 from app.services.variance import classify_variance
 
 
@@ -304,6 +306,28 @@ def approve_suggestion(
         actor=actor,
     )
     db.commit()
+
+    # Enqueue ERP outbox and attempt push (never rolls back human approval on failure)
+    connector = get_erp_connector(settings)
+    alloc_rows = db.query(Allocation).filter(Allocation.txn_id == txn.id).all()
+    inv_lookup = {inv.id: inv for inv in invoices}
+    cust_name = "Customer"
+    if invoices:
+        cust_obj = db.query(Customer).filter(Customer.id == invoices[0].customer_id).first()
+        if cust_obj:
+            cust_name = cust_obj.name
+    for alloc in alloc_rows:
+        inv_obj = inv_lookup.get(alloc.invoice_id)
+        if inv_obj is not None:
+            outbox_item = enqueue_outbox_for_allocation(
+                db, alloc, inv_obj, txn, cust_name, connector_name=connector.name
+            )
+            db.commit()
+            try:
+                push_outbox_item(db, outbox_item.id, connector, settings, actor=actor)
+            except Exception:
+                pass
+
     return {
         "status": "approved",
         "idempotent_replay": False,

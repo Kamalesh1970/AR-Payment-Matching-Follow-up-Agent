@@ -10,6 +10,7 @@ class Customer(Base):
     __tablename__ = "customers"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    external_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     aliases_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")

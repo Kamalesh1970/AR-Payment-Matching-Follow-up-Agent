@@ -10,6 +10,7 @@ class Invoice(Base):
     __tablename__ = "invoices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    external_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
     invoice_no: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     customer_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("customers.id"), nullable=False, index=True

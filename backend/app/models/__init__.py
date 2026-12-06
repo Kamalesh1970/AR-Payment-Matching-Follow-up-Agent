@@ -2,6 +2,7 @@ from app.models.allocation import Allocation
 from app.models.audit_event import AuditEvent
 from app.models.bank_txn import BankTxn
 from app.models.customer import Customer
+from app.models.erp import ErpOutbox, SyncState
 from app.models.feed_event import FeedEvent
 from app.models.followup import FollowupDraft
 from app.models.fx_rate import FxRate
@@ -14,11 +15,13 @@ __all__ = [
     "AuditEvent",
     "BankTxn",
     "Customer",
+    "ErpOutbox",
     "FeedEvent",
     "FollowupDraft",
     "FxRate",
     "Invoice",
     "RefreshToken",
     "Suggestion",
+    "SyncState",
     "User",
 ]

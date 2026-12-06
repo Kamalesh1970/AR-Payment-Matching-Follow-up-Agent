@@ -12,6 +12,8 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+erp_data/
+models/
 
 # Node
 node_modules/

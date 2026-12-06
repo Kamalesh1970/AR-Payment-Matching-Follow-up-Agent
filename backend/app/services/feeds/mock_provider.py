@@ -53,4 +53,3 @@ class MockBankFeedProvider:
                 result.errors.append({"index": idx, "error": str(exc)})
 
         return result
-

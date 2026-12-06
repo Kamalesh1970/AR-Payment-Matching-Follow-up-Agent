@@ -60,4 +60,3 @@ class AccountAggregatorProvider:
                 except (ValidationDomainError, ValueError) as exc:
                     result.errors.append({"index": idx, "error": str(exc)})
         return result
-

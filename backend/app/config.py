@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     bank_feed_max_payload_bytes: int = 262_144
     bank_feed_max_retries: int = 3
 
+    # ERP two-way sync
+    erp_inbox_dir: str = "./erp_data/inbox"
+    erp_outbox_dir: str = "./erp_data/outbox"
+    erp_circuit_failure_threshold: int = 3
+    erp_circuit_reset_seconds: int = 60
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
