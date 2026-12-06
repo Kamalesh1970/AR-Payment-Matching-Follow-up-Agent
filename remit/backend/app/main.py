@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import admin, audit, followups, imports, invoices, suggestions, transactions
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.exceptions import register_exception_handlers
@@ -43,6 +44,15 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    prefix = "/api/v1"
+    app.include_router(transactions.router, prefix=prefix)
+    app.include_router(suggestions.router, prefix=prefix)
+    app.include_router(invoices.router, prefix=prefix)
+    app.include_router(followups.router, prefix=prefix)
+    app.include_router(imports.router, prefix=prefix)
+    app.include_router(audit.router, prefix=prefix)
+    app.include_router(admin.router, prefix=prefix)
 
     return app
 

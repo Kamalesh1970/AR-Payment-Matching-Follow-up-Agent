@@ -130,8 +130,8 @@ def reset_and_seed(db: Session, today: date | None = None) -> dict[str, int]:
         ("UTR-1005", 4_900_000, "KOVAI ELEC", "SBI-9021", "inv 3003 net of tds", d(-1)),
         # 6. Final payment on partial invoice INV-3004 (80k - 30k = 50k outstanding)
         ("UTR-1006", 5_000_000, "Kovai Electronics", "SBI-9021", "balance for inv-3004", d(0)),
-        # 7. Excess payment (INV-4001 = 35k, paid 37k -> ₹2,000 excess credit)
-        ("UTR-1007", 3_700_000, "Deccan Pharma", "AXIS-4412", "INV-4001", d(-2)),
+        # 7. Excess payment (INV-4001 = 35k, paid 36.5k -> ₹1,500 excess credit)
+        ("UTR-1007", 3_650_000, "Deccan Pharma", "AXIS-4412", "INV-4001", d(-2)),
         # 8. Exact single invoice (INV-5001 = 42k)
         ("UTR-1008", 4_200_000, "Metro Logistics", "KOTAK-1129", "INV-5001", d(-1)),
         # 9. Unknown payer with low confidence

@@ -1,0 +1,215 @@
+import json
+from datetime import UTC, datetime
+
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.exceptions import ConflictError, NotFoundError, ValidationDomainError
+from app.models import Allocation, BankTxn, Customer, Invoice, Suggestion
+from app.services.audit import record_audit
+from app.services.variance import classify_variance
+
+
+def approve_suggestion(
+    db: Session,
+    suggestion_id: int,
+    settings: Settings,
+    invoice_ids_override: list[int] | None = None,
+    acknowledge_variance: bool = False,
+    actor: str = "finance_user",
+) -> dict:
+    sugg = db.query(Suggestion).filter(Suggestion.id == suggestion_id).first()
+    if sugg is None:
+        raise NotFoundError("Suggestion", suggestion_id)
+
+    txn = db.query(BankTxn).filter(BankTxn.id == sugg.txn_id).first()
+    if txn is None:
+        raise NotFoundError("BankTxn", sugg.txn_id)
+
+    # Idempotent retry: already approved on this exact suggestion
+    if sugg.status == "approved" and txn.status == "approved":
+        existing_allocs = db.query(Allocation).filter(Allocation.txn_id == txn.id).all()
+        return {
+            "status": "approved",
+            "idempotent_replay": True,
+            "txn_id": txn.id,
+            "suggestion_id": sugg.id,
+            "allocated_invoices": [a.invoice_id for a in existing_allocs],
+        }
+
+    if txn.status == "approved":
+        raise ConflictError("TXN_ALREADY_APPROVED", "Transaction was already approved via another suggestion")
+
+    if sugg.status == "stale":
+        raise ConflictError("STALE_SUGGESTION", "Suggestion is stale; re-run matching before approving")
+
+    original_ids: list[int] = json.loads(sugg.invoice_ids_json)
+    target_ids = invoice_ids_override if invoice_ids_override is not None else original_ids
+    if not target_ids:
+        raise ValidationDomainError("At least one invoice must be selected")
+
+    invoices = (
+        db.query(Invoice)
+        .filter(Invoice.id.in_(target_ids))
+        .order_by(Invoice.due_date.asc(), Invoice.id.asc())
+        .all()
+    )
+    if len(invoices) != len(set(target_ids)):
+        raise NotFoundError("Invoice", target_ids)
+
+    # Stale check against snapshot
+    snapshot: dict[str, dict] = json.loads(sugg.invoice_snapshot_json or "{}")
+    for inv in invoices:
+        snap = snapshot.get(str(inv.id))
+        if snap is not None and (
+            inv.version != snap["version"] or inv.paid_paise != snap["paid_paise"]
+        ):
+            sugg.status = "stale"
+            db.commit()
+            raise ConflictError(
+                "STALE_SUGGESTION",
+                f"Invoice {inv.invoice_no} changed since suggestion was generated. Re-run matching.",
+                details={"invoice_no": inv.invoice_no},
+            )
+        if inv.status == "paid":
+            raise ConflictError(
+                "INVOICE_ALREADY_PAID",
+                f"Invoice {inv.invoice_no} is already paid",
+                details={"invoice_no": inv.invoice_no},
+            )
+
+    matched_total = sum(inv.outstanding_paise for inv in invoices)
+    overridden = set(target_ids) != set(original_ids)
+    if overridden and matched_total != txn.amount_paise and not acknowledge_variance:
+        raise ValidationDomainError(
+            "Edited allocation total differs from payment amount; variance acknowledgement required",
+            details={"matched_total_paise": matched_total, "payment_paise": txn.amount_paise},
+        )
+
+    before_state = {
+        "txn_status": txn.status,
+        "invoices": {inv.invoice_no: {"paid_paise": inv.paid_paise, "status": inv.status} for inv in invoices},
+    }
+
+    # Allocate payment oldest-first
+    remaining = txn.amount_paise
+    allocated_summary: list[dict] = []
+    for inv in invoices:
+        outstanding = inv.outstanding_paise
+        alloc_amt = min(remaining, outstanding) if remaining > 0 else 0
+        if alloc_amt > 0:
+            remaining -= alloc_amt
+            inv.paid_paise += alloc_amt
+        inv.status = "paid" if inv.paid_paise >= inv.amount_paise else ("partial" if inv.paid_paise > 0 else "open")
+        inv.version += 1
+
+        db.add(
+            Allocation(
+                txn_id=txn.id,
+                invoice_id=inv.id,
+                suggestion_id=sugg.id,
+                allocated_paise=alloc_amt,
+            )
+        )
+        allocated_summary.append({"invoice_id": inv.id, "invoice_no": inv.invoice_no, "allocated_paise": alloc_amt})
+
+    # Excess payment stored as customer credit
+    if remaining > 0 and invoices:
+        cust = db.query(Customer).filter(Customer.id == invoices[0].customer_id).first()
+        if cust is not None:
+            cust.credit_balance_paise += remaining
+
+    # Learn confirmed payer alias
+    if invoices:
+        cust = db.query(Customer).filter(Customer.id == invoices[0].customer_id).first()
+        if cust is not None:
+            aliases = json.loads(cust.aliases_json)
+            existing_lower = {cust.name.lower(), *(a.lower() for a in aliases)}
+            if txn.payer_name.strip().lower() not in existing_lower:
+                aliases.append(txn.payer_name.strip())
+                cust.aliases_json = json.dumps(aliases)
+
+    variance = classify_variance(txn.amount_paise, matched_total, settings)
+    sugg.invoice_ids_json = json.dumps([inv.id for inv in invoices])
+    sugg.matched_total_paise = matched_total
+    sugg.variance_paise = variance.variance_paise
+    sugg.variance_type = variance.variance_type
+    sugg.variance_reason = variance.reason
+    sugg.was_overridden = 1 if overridden else 0
+    sugg.status = "approved"
+
+    # Reject sibling suggestions on this txn
+    db.query(Suggestion).filter(
+        Suggestion.txn_id == txn.id, Suggestion.id != sugg.id, Suggestion.status == "pending"
+    ).update({"status": "rejected"}, synchronize_session=False)
+
+    # Invalidate pending suggestions on other transactions that overlap these invoices
+    other_pending = (
+        db.query(Suggestion)
+        .filter(Suggestion.txn_id != txn.id, Suggestion.status == "pending")
+        .all()
+    )
+    allocated_set = {inv.id for inv in invoices}
+    for other in other_pending:
+        other_ids = set(json.loads(other.invoice_ids_json))
+        if other_ids & allocated_set:
+            other.status = "stale"
+
+    txn.status = "approved"
+    txn.approved_at = datetime.now(UTC).isoformat(timespec="seconds")
+
+    after_state = {
+        "txn_status": txn.status,
+        "overridden": bool(overridden),
+        "allocations": allocated_summary,
+        "credit_added_paise": max(0, remaining),
+    }
+    record_audit(
+        db,
+        action="APPROVE_ALLOCATION",
+        entity_type="suggestion",
+        entity_id=sugg.id,
+        before=before_state,
+        after=after_state,
+        actor=actor,
+    )
+    db.commit()
+    return {
+        "status": "approved",
+        "idempotent_replay": False,
+        "txn_id": txn.id,
+        "suggestion_id": sugg.id,
+        "allocated_invoices": [inv.id for inv in invoices],
+        "credit_added_paise": max(0, remaining),
+    }
+
+
+def reject_suggestion(db: Session, suggestion_id: int, actor: str = "finance_user") -> dict:
+    sugg = db.query(Suggestion).filter(Suggestion.id == suggestion_id).first()
+    if sugg is None:
+        raise NotFoundError("Suggestion", suggestion_id)
+    if sugg.status == "approved":
+        raise ConflictError("ALREADY_APPROVED", "Cannot reject an already approved suggestion")
+
+    before_status = sugg.status
+    sugg.status = "rejected"
+    pending_left = (
+        db.query(Suggestion)
+        .filter(Suggestion.txn_id == sugg.txn_id, Suggestion.status == "pending")
+        .count()
+    )
+    txn = db.query(BankTxn).filter(BankTxn.id == sugg.txn_id).first()
+    if txn is not None and pending_left == 0 and txn.status != "approved":
+        txn.status = "rejected"
+
+    record_audit(
+        db,
+        action="REJECT_SUGGESTION",
+        entity_type="suggestion",
+        entity_id=sugg.id,
+        before={"status": before_status},
+        after={"status": "rejected"},
+        actor=actor,
+    )
+    db.commit()
+    return {"status": "rejected", "suggestion_id": sugg.id, "txn_id": sugg.txn_id}
